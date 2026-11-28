@@ -1,6 +1,7 @@
-import { lazy, Suspense, useMemo } from "react";
+import { lazy, Suspense, useMemo, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { CalendarRange, ListChecks, Map as MapIcon, Pencil, Trash2, Vote } from "lucide-react";
+import { CalendarRange, GitBranch, ListChecks, Map as MapIcon, Pencil, Trash2, Vote } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
   AlertDialog,
@@ -19,14 +20,17 @@ import { TripDayList } from "@/components/TripDayList";
 import { ShareButton } from "@/components/ShareButton";
 import { PollsPanel } from "@/components/PollsPanel";
 import { TripCalendar } from "@/components/TripCalendar";
-import { useTrip } from "@/lib/use-trips";
+import { NewTripDialog } from "@/components/NewTripDialog";
+import { LinkedTripsStrip, TotalTripView } from "@/components/LinkedTrips";
+import { useTrip, useTrips } from "@/lib/use-trips";
+import { supabase } from "@/integrations/supabase/client";
 import { useMe } from "@/lib/use-members";
 import { usePolls } from "@/lib/use-polls";
-import { daysBetween, formatDayLabel, sortActivities, tripPlace, type Activity, type Trip } from "@/lib/trips";
+import { daysBetween, formatDayLabel, sortActivities, tripFamily, tripPlace, type Activity, type Trip } from "@/lib/trips";
 
 const TripMap = lazy(() => import("@/components/TripMap"));
 
-type Tab = "plan" | "calendar" | "map" | "vote";
+type Tab = "plan" | "calendar" | "total" | "map" | "vote";
 
 export const Route = createFileRoute("/trip/$tripId")({
   ssr: false,
@@ -34,7 +38,7 @@ export const Route = createFileRoute("/trip/$tripId")({
     const tab = search["tab"];
     const focus = typeof search["focus"] === "string" ? search["focus"] : undefined;
     return {
-      ...(tab === "calendar" || tab === "map" || tab === "vote" ? { tab } : {}),
+      ...(tab === "calendar" || tab === "total" || tab === "map" || tab === "vote" ? { tab } : {}),
       ...(focus ? { focus } : {}),
     };
   },
@@ -48,6 +52,8 @@ function TripView() {
   const { trip, ready, canEdit, isPlanner, addActivity, updateActivity, removeActivity, deleteTrip } = useTrip(tripId);
   const { me } = useMe();
   const { polls } = usePolls(tripId);
+  const { trips, createTrip, refresh } = useTrips();
+  const [linkOpen, setLinkOpen] = useState(false);
   const openVotes = polls.filter((p) => p.status === "open").length;
 
   if (!ready) return null;
@@ -71,12 +77,34 @@ function TripView() {
   }
 
   const meId = me && trip.people.some((p) => p.memberId === me.id) ? me.id : null;
+  const family = tripFamily(trips, trip);
+
+  const createLinked = async (details: Partial<Trip>, memberIds: string[] = []) => {
+    try {
+      const linked = await createTrip(details);
+      const others = memberIds.filter((id) => id !== me?.id);
+      if (others.length) {
+        const { error } = await supabase
+          .from("trip_members")
+          .upsert(
+            others.map((id) => ({ trip_id: linked.id, member_id: id, can_edit: true })),
+            { onConflict: "trip_id,member_id", ignoreDuplicates: true },
+          );
+        if (error) toast.error(`Trip created, but adding people failed: ${error.message}`);
+      }
+      refresh();
+      navigate({ to: "/trip/$tripId", params: { tripId: linked.id } });
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Could not create that trip");
+    }
+  };
   const setTab = (t: Tab) =>
     navigate({ to: "/trip/$tripId", params: { tripId }, search: t === "plan" ? {} : { tab: t }, replace: true });
 
   const tabs: { id: Tab; label: string; icon: typeof MapIcon; badge?: number }[] = [
     { id: "plan", label: "Itinerary", icon: ListChecks },
     { id: "calendar", label: "Calendar", icon: CalendarRange },
+    ...(family.all.length > 1 ? [{ id: "total" as Tab, label: "Total trip", icon: GitBranch }] : []),
     { id: "map", label: "Map", icon: MapIcon },
     { id: "vote", label: "Vote", icon: Vote, badge: openVotes },
   ];
@@ -128,6 +156,18 @@ function TripView() {
         }
       />
 
+      {(family.all.length > 1 || (!trip.parentTripId && meId)) && (
+        <div className="mx-auto max-w-4xl px-4 pt-4 sm:px-6">
+          <LinkedTripsStrip
+            family={family.all}
+            main={family.main}
+            current={trip}
+            onAddLinked={family.main && family.main.people.some((p) => p.memberId === me?.id) ? () => setLinkOpen(true) : undefined}
+          />
+        </div>
+      )}
+      <NewTripDialog open={linkOpen} onOpenChange={setLinkOpen} onCreate={createLinked} parent={family.main} />
+
       <div className="sticky top-[57px] z-20 border-b bg-background/90 backdrop-blur sm:top-[61px]">
         <div className="mx-auto flex max-w-4xl gap-1 overflow-x-auto px-4 sm:px-6">
           {tabs.map((t) => (
@@ -148,7 +188,7 @@ function TripView() {
         </div>
       </div>
 
-      <main className={`mx-auto px-4 py-8 sm:px-6 sm:py-10 ${tab === "calendar" ? "max-w-7xl" : "max-w-4xl"}`}>
+      <main className={`mx-auto px-4 py-8 sm:px-6 sm:py-10 ${tab === "calendar" ? "max-w-7xl" : tab === "total" ? "max-w-6xl" : "max-w-4xl"}`}>
         {tab === "plan" && (
           <TripDayList
             trip={trip}
@@ -167,6 +207,7 @@ function TripView() {
             }
           />
         )}
+        {tab === "total" && family.all.length > 1 && <TotalTripView family={family.all} main={family.main} />}
         {tab === "map" && <WholeTripMap trip={trip} onPinned={canEdit ? updateActivity : undefined} />}
         {tab === "vote" && <PollsPanel trip={trip} canEdit={canEdit} meId={meId} onAddActivity={addActivity} />}
       </main>

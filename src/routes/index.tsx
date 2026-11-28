@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { Plus, Calendar, Compass, Mail, ChevronRight, FileUp } from "lucide-react";
+import { Plus, Calendar, Compass, Mail, ChevronRight, FileUp, GitBranch } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { AppShell } from "@/components/AppShell";
@@ -122,7 +122,7 @@ function Index() {
                 <h2 className="mb-3 font-serif text-2xl font-medium">Happening now</h2>
                 <div className="grid gap-4 sm:grid-cols-2">
                   {groups.now.map((t) => (
-                    <TripCard key={t.id} trip={t} today={today} highlight />
+                    <TripCard key={t.id} trip={t} today={today} highlight trips={trips} />
                   ))}
                 </div>
               </section>
@@ -132,7 +132,7 @@ function Index() {
                 <h2 className="mb-3 font-serif text-2xl font-medium">Coming up</h2>
                 <div className="grid gap-4 sm:grid-cols-2">
                   {groups.upcoming.map((t) => (
-                    <TripCard key={t.id} trip={t} today={today} />
+                    <TripCard key={t.id} trip={t} today={today} trips={trips} />
                   ))}
                 </div>
               </section>
@@ -142,7 +142,7 @@ function Index() {
                 <h2 className="mb-3 font-serif text-2xl font-medium text-muted-foreground">Past trips</h2>
                 <div className="grid gap-4 opacity-80 sm:grid-cols-2">
                   {groups.past.map((t) => (
-                    <TripCard key={t.id} trip={t} today={today} />
+                    <TripCard key={t.id} trip={t} today={today} trips={trips} />
                   ))}
                 </div>
               </section>
@@ -162,7 +162,9 @@ function Index() {
   );
 }
 
-function TripCard({ trip, today, highlight }: { trip: Trip; today: string; highlight?: boolean }) {
+function TripCard({ trip, today, highlight, trips }: { trip: Trip; today: string; highlight?: boolean; trips: Trip[] }) {
+  const parent = trip.parentTripId ? trips.find((t) => t.id === trip.parentTripId) : null;
+  const linkedCount = trips.filter((t) => t.parentTripId === trip.id).length;
   const days = tripLengthDays(trip);
   const s = status(trip, today);
   const countdown =
@@ -184,6 +186,12 @@ function TripCard({ trip, today, highlight }: { trip: Trip; today: string; highl
       <div className="flex items-start gap-3">
         <div className="min-w-0 flex-1">
           <h3 className="truncate font-serif text-xl font-medium">{trip.title}</h3>
+          {(parent || linkedCount > 0) && (
+            <p className="mt-0.5 inline-flex items-center gap-1 text-xs text-muted-foreground">
+              <GitBranch className="h-3 w-3" />
+              {parent ? `Linked to ${parent.title}` : `${linkedCount} linked trip${linkedCount === 1 ? "" : "s"}`}
+            </p>
+          )}
         </div>
         {countdown && (
           <span className="shrink-0 rounded-full bg-accent/15 px-2.5 py-1 text-xs font-semibold text-accent">{countdown}</span>
