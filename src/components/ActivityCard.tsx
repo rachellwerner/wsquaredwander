@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ChevronDown, ChevronRight, Clock, ExternalLink, MapPin, Navigation, Pencil, Trash2 } from "lucide-react";
+import { ArrowRightLeft, ChevronDown, ChevronRight, Clock, ExternalLink, MapPin, Navigation, Pencil, Trash2 } from "lucide-react";
 import type { Activity, TripPerson } from "@/lib/trips";
 import { ACTIVITY_META, formatTime, mapsLink, normalizeType } from "@/lib/trips";
 import { Button } from "@/components/ui/button";
@@ -77,6 +77,7 @@ export function ActivityCard({
   onSave,
   onCancelNew,
   onDelete,
+  onMove,
   onToggleConfirmed,
   showStatus = true,
 }: {
@@ -95,6 +96,8 @@ export function ActivityCard({
   /** Cancel on a brand-new entry that was never saved. */
   onCancelNew?: () => void;
   onDelete?: () => void;
+  /** Move this entry to another trip (editors only). */
+  onMove?: () => void;
   /** Flip Confirmed/Planning straight from the card (editors only). */
   onToggleConfirmed?: (confirmed: boolean) => void;
   /** Show the Confirmed/Planning marker (off for vote options). */
@@ -165,6 +168,19 @@ export function ActivityCard({
           {onDelete && "id" in activity && activity.id && (
             <Button variant="ghost" size="sm" className="text-muted-foreground hover:text-destructive" onClick={onDelete}>
               <Trash2 className="mr-1 h-4 w-4" /> Delete
+            </Button>
+          )}
+          {onMove && "id" in activity && activity.id && (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="text-muted-foreground"
+              onClick={() => {
+                setEditing(false);
+                onMove();
+              }}
+            >
+              <ArrowRightLeft className="mr-1 h-4 w-4" /> Move to another trip
             </Button>
           )}
           <div className="ml-auto flex gap-2">

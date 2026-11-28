@@ -21,6 +21,7 @@ import { ShareButton } from "@/components/ShareButton";
 import { PollsPanel } from "@/components/PollsPanel";
 import { TripCalendar } from "@/components/TripCalendar";
 import { NewTripDialog } from "@/components/NewTripDialog";
+import { MoveEntryDialog } from "@/components/MoveEntryDialog";
 import { LinkedTripsStrip, TotalTripView } from "@/components/LinkedTrips";
 import { useTrip, useTrips } from "@/lib/use-trips";
 import { supabase } from "@/integrations/supabase/client";
@@ -52,8 +53,9 @@ function TripView() {
   const { trip, ready, canEdit, isPlanner, addActivity, updateActivity, removeActivity, deleteTrip } = useTrip(tripId);
   const { me } = useMe();
   const { polls } = usePolls(tripId);
-  const { trips, createTrip, refresh } = useTrips();
+  const { trips, createTrip, refresh, canEdit: canEditTrip, moveActivity } = useTrips();
   const [linkOpen, setLinkOpen] = useState(false);
+  const [moving, setMoving] = useState<Activity | null>(null);
   const openVotes = polls.filter((p) => p.status === "open").length;
 
   if (!ready) return null;
@@ -166,6 +168,24 @@ function TripView() {
           />
         </div>
       )}
+      <MoveEntryDialog
+        activity={moving}
+        from={trip}
+        trips={trips.filter((t) => t.id !== trip.id && canEditTrip(t))}
+        onOpenChange={(o) => !o && setMoving(null)}
+        onMove={async (toId) => {
+          if (!moving) return;
+          try {
+            await moveActivity(trip.id, toId, moving);
+            const dest = trips.find((t) => t.id === toId);
+            toast.success(`Moved “${moving.title}” to ${dest?.title ?? "the other trip"}`, {
+              action: { label: "Open", onClick: () => navigate({ to: "/trip/$tripId", params: { tripId: toId } }) },
+            });
+          } catch (err) {
+            toast.error(err instanceof Error ? err.message : "Could not move that entry");
+          }
+        }}
+      />
       <NewTripDialog open={linkOpen} onOpenChange={setLinkOpen} onCreate={createLinked} parent={family.main} />
 
       <div className="sticky top-[57px] z-20 border-b bg-background/90 backdrop-blur sm:top-[61px]">
@@ -196,6 +216,7 @@ function TripView() {
             onAdd={addActivity}
             onUpdate={updateActivity}
             onDelete={removeActivity}
+            onMove={setMoving}
             focusId={focus}
           />
         )}

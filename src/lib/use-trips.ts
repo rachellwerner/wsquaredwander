@@ -1,9 +1,21 @@
 import { useCallback } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
-import { normalizeActivity, type Trip, type Activity, type TripPerson, uid } from "./trips";
+import { daysBetween, normalizeActivity, todayIso, type Trip, type Activity, type TripPerson, uid } from "./trips";
 import { useAuth } from "./use-auth";
 import { useIsAdmin, useMyMemberId } from "./use-members";
+
+/** An entry as it should sit in another trip: same calendar date if that trip has it, people limited to that trip. */
+export function placeInTrip(from: Trip, to: Trip, a: Activity): Activity {
+  const fromDays = daysBetween(from.startDate, from.endDate).map((d) => todayIso(d));
+  const toDays = daysBetween(to.startDate, to.endDate).map((d) => todayIso(d));
+  const iso = a.checkIn || fromDays[a.dayIndex];
+  let dayIndex = iso ? toDays.indexOf(iso) : -1;
+  if (dayIndex < 0) dayIndex = iso && toDays.length && iso > toDays[toDays.length - 1]! ? toDays.length - 1 : 0;
+  const onTrip = new Set(to.people.map((p) => p.memberId));
+  const who = a.who?.filter((id) => onTrip.has(id));
+  return { ...a, id: uid(), dayIndex, who: who?.length ? who : undefined };
+}
 
 type TripRow = {
   id: string;
@@ -129,6 +141,26 @@ export function useTrips() {
   );
   const deleteTrip = useCallback((id: string) => remove.mutateAsync(id), [remove]);
 
+  /**
+   * Move an entry from one trip to another: it's added to the new trip first, then removed
+   * from the old one, so it's never lost. It keeps its calendar date when the new trip covers it.
+   */
+  const moveActivity = useCallback(
+    async (fromId: string, toId: string, activity: Activity) => {
+      const all = queryClient.getQueryData<Trip[]>(key) ?? [];
+      const from = all.find((t) => t.id === fromId);
+      const to = all.find((t) => t.id === toId);
+      if (!from || !to) throw new Error("Trip not found");
+      const moved = placeInTrip(from, to, activity);
+      await save.mutateAsync({ ...to, activities: [...to.activities, moved] });
+      const latestFrom = queryClient.getQueryData<Trip[]>(key)?.find((t) => t.id === fromId) ?? from;
+      await save.mutateAsync({ ...latestFrom, activities: latestFrom.activities.filter((a) => a.id !== activity.id) });
+      return moved;
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [queryClient, save, user?.id],
+  );
+
   const createTrip = useCallback(
     async (partial?: Partial<Trip>): Promise<Trip> => {
       if (!user) throw new Error("Sign in to create trips");
@@ -181,6 +213,7 @@ export function useTrips() {
     saveTrip,
     patchTrip,
     deleteTrip,
+    moveActivity,
     createTrip,
     refresh: invalidate,
   };
