@@ -43,6 +43,7 @@ export function TripDayList({
   onAdd,
   onUpdate,
   onDelete,
+  onMove,
   focusId,
 }: {
   trip: Trip;
@@ -50,6 +51,8 @@ export function TripDayList({
   onAdd?: (a: Omit<Activity, "id">) => void;
   onUpdate?: (a: Activity) => void;
   onDelete?: (id: string) => void;
+  /** Move an entry to another trip. */
+  onMove?: (a: Activity) => void;
   /** Entry to open and scroll to (e.g. picked on the calendar). */
   focusId?: string;
 }) {
@@ -303,6 +306,7 @@ export function TripDayList({
                       onExpandedChange={(o) => setOpen((m) => ({ ...m, [a.id]: o }))}
                       onSave={readOnly ? undefined : (d) => onUpdate?.({ ...(d as Activity), id: a.id, dayIndex: placeOnDay(d, a.dayIndex) })}
                       onToggleConfirmed={readOnly ? undefined : (c) => onUpdate?.({ ...a, confirmed: c })}
+                      onMove={readOnly || !onMove ? undefined : () => onMove(a)}
                       onDelete={
                         readOnly
                           ? undefined
