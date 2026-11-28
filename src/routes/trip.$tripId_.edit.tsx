@@ -6,7 +6,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Switch } from "@/components/ui/switch";
-import { useTrip, useTripPeopleAdmin } from "@/lib/use-trips";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useTrip, useTripPeopleAdmin, useTrips } from "@/lib/use-trips";
 import { useMembers } from "@/lib/use-members";
 import { initials } from "@/lib/members";
 import type { Trip } from "@/lib/trips";
@@ -131,6 +132,8 @@ function TripEdit() {
           </div>
         </div>
 
+        {isPlanner && <LinkedTo trip={trip} onChange={(parentTripId) => updateTrip({ parentTripId })} />}
+
         <TripPeople trip={trip} manage={isPlanner} isAdmin={isAdmin} />
 
         <section className="mt-12 border-t pt-8">
@@ -145,6 +148,48 @@ function TripEdit() {
         </section>
       </main>
     </div>
+  );
+}
+
+/** Planner: make this a linked trip of a main trip (or undo it). */
+function LinkedTo({ trip, onChange }: { trip: Trip; onChange: (parentTripId: string | null) => void }) {
+  const { trips } = useTrips();
+  const hasLinked = trips.some((t) => t.parentTripId === trip.id);
+  const options = trips.filter((t) => t.id !== trip.id && !t.parentTripId);
+  if (hasLinked) {
+    return (
+      <section className="mt-12 border-t pt-8">
+        <h2 className="font-serif text-2xl font-medium">Linked trips</h2>
+        <p className="mt-1 text-sm text-muted-foreground">
+          This is a main trip with {trips.filter((t) => t.parentTripId === trip.id).length} linked trip(s). Add more from the trip
+          page.
+        </p>
+      </section>
+    );
+  }
+  return (
+    <section className="mt-12 border-t pt-8">
+      <h2 className="font-serif text-2xl font-medium">Part of a bigger trip?</h2>
+      <p className="mt-1 text-sm text-muted-foreground">
+        Link this trip to a main trip when part of the group splits off from it or joins it. They’ll show together under
+        <span className="font-medium"> Total trip</span>.
+      </p>
+      <div className="mt-3 max-w-sm">
+        <Select value={trip.parentTripId ?? "none"} onValueChange={(v) => onChange(v === "none" ? null : v)}>
+          <SelectTrigger>
+            <SelectValue placeholder="Not linked" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="none">Not linked (its own trip)</SelectItem>
+            {options.map((t) => (
+              <SelectItem key={t.id} value={t.id}>
+                Linked to {t.title}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
+    </section>
   );
 }
 

@@ -133,7 +133,45 @@ export type Trip = {
   people: TripPerson[];
   /** Member id of the trip's planner (decides who can edit). */
   plannerId?: string | null;
+  /** Set on a linked trip: the main trip it splits off from / joins. */
+  parentTripId?: string | null;
 };
+
+/** A trip's family: the main trip plus the linked trips you can see. */
+export function tripFamily(trips: Trip[], trip: Trip): { main: Trip | null; linked: Trip[]; all: Trip[] } {
+  const mainId = trip.parentTripId || trip.id;
+  const main = trips.find((t) => t.id === mainId) ?? null;
+  const linked = trips
+    .filter((t) => t.parentTripId === mainId)
+    .sort((a, b) => (a.startDate || "").localeCompare(b.startDate || "") || a.title.localeCompare(b.title));
+  const all = [...(main ? [main] : []), ...linked];
+  if (!all.some((t) => t.id === trip.id)) all.push(trip);
+  return { main, linked, all };
+}
+
+function shiftIso(iso: string, days: number) {
+  const d = new Date(iso + "T00:00:00");
+  d.setDate(d.getDate() + days);
+  return todayIso(d);
+}
+
+/** How a linked trip meets the main trip: "Joins the main trip Apr 21", "Splits off Apr 23 · back the same day"… */
+export function linkSummary(main: Pick<Trip, "startDate" | "endDate"> | null, linked: Pick<Trip, "startDate" | "endDate">): string {
+  if (!main?.startDate || !linked.startDate) return "Linked to the main trip";
+  const short = (iso: string) => new Date(iso + "T00:00:00").toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  const end = linked.endDate || linked.startDate;
+  const parts: string[] = [];
+  if (linked.startDate < main.startDate) {
+    // Starts before the main trip and joins it.
+    parts.push(`joins the main trip ${short(end < main.startDate ? main.startDate : shiftIso(end, 1))}`);
+  } else {
+    parts.push(`splits off ${short(linked.startDate)}`);
+    if (main.endDate && end < main.endDate) parts.push(end === linked.startDate ? "back the same day" : `back ${short(end)}`);
+    else if (main.endDate && end > main.endDate) parts.push(`keeps going to ${short(end)}`);
+  }
+  const s = parts.join(" · ");
+  return s.charAt(0).toUpperCase() + s.slice(1);
+}
 
 /** Today's date in the traveler's local time, as YYYY-MM-DD. */
 export function todayIso(now = new Date()) {
