@@ -49,6 +49,8 @@
   --color-airfare-foreground: var(--airfare-foreground);
   --color-hotel: var(--hotel);
   --color-hotel-foreground: var(--hotel-foreground);
+  --color-cruise: var(--cruise);
+  --color-cruise-foreground: var(--cruise-foreground);
   --color-transportation: var(--transportation);
   --color-transportation-foreground: var(--transportation-foreground);
   --color-meal: var(--meal);
@@ -86,6 +88,8 @@
   --airfare-foreground: oklch(0.985 0.006 250);
   --hotel: oklch(0.44 0.06 235);
   --hotel-foreground: oklch(0.985 0.006 250);
+  --cruise: oklch(0.47 0.1 200);
+  --cruise-foreground: oklch(0.985 0.006 250);
   --transportation: oklch(0.58 0.09 225);
   --transportation-foreground: oklch(0.985 0.006 250);
   --meal: oklch(0.55 0.09 185);
@@ -133,6 +137,8 @@
   --airfare-foreground: oklch(0.18 0.02 255);
   --hotel: oklch(0.66 0.08 235);
   --hotel-foreground: oklch(0.18 0.02 255);
+  --cruise: oklch(0.74 0.1 200);
+  --cruise-foreground: oklch(0.18 0.02 255);
   --transportation: oklch(0.76 0.09 225);
   --transportation-foreground: oklch(0.18 0.02 255);
   --meal: oklch(0.78 0.09 185);

@@ -69,7 +69,7 @@ Import on the Trips page → **Import**. Export from a trip's **Edit** page.
 
 - **Dates** are `YYYY-MM-DD`. **Times** are 24-hour `HH:MM`. Every booking needs a
   `title` and should have a `date` (or `"day": 3` = third day of the trip).
-- **type**: `airfare`, `transportation`, `hotel`, `meal`, or `activity`.
+- **type**: `airfare`, `transportation`, `hotel`, `cruise`, `meal`, or `activity`.
   Restaurant reservations are `meal` (`category`: Breakfast, Lunch, Dinner, Drinks…);
   tours, museums and tastings are `activity` (use `category` for detail).
 - **confirmed**: `true` once it's booked; leave it out while it's still just a plan.
@@ -78,6 +78,26 @@ Import on the Trips page → **Import**. Export from a trip's **Edit** page.
   Leave it out if it's everyone. Unknown names are skipped and listed as a warning.
 - **Hotels**: put them on the check-in date and include `checkIn` / `checkOut`;
   the Today view shows the hotel on every night of the stay.
+- **Cruises**: one `cruise` booking for the whole sailing, on the embark date. `title` is
+  the ship; `from` / `to` are the embark and disembark ports; `checkIn` / `checkOut` are
+  the embark and disembark dates; `startTime` is boarding. List the stops in `ports`:
+
+  ```json
+  {
+    "date": "2027-06-06", "type": "cruise", "title": "Celebrity Beyond",
+    "cruiseLine": "Celebrity Cruises", "cabin": "9214",
+    "from": "Civitavecchia (Rome)", "to": "Barcelona",
+    "checkIn": "2027-06-06", "checkOut": "2027-06-13", "startTime": "13:00",
+    "ports": [
+      { "date": "2027-06-07", "port": "Naples", "arrive": "07:00", "depart": "18:00" },
+      { "date": "2027-06-08", "atSea": true },
+      { "date": "2027-06-09", "port": "Santorini", "arrive": "08:00", "depart": "16:00" }
+    ]
+  }
+  ```
+
+  The ship shows as one bar in the calendar's Stay row, and each port shows on its own
+  day. Shore excursions and dinners on board are separate `activity` / `meal` bookings.
 - **Calendar**: give entries a `startTime` and `endTime` (or a flight `duration`) so they
   fill the right slots on the Calendar tab; entries without a time show under “Anytime”.
 - **Maps**: give activities and meals a `location` and hotels an `address` — that's what
@@ -89,6 +109,6 @@ Import on the Trips page → **Import**. Export from a trip's **Edit** page.
 All booking fields: `date, day, type, title, startTime, endTime, who, confirmed, notes, url,
 confirmation, cost, mode, from, to, duration, airline, flightNumber, seats,
 terminal, provider, pickup, dropoff, hotelName, address, checkIn, checkOut,
-roomType, guests, category, location, tickets, meetingPoint`.
+roomType, guests, ship, cruiseLine, cabin, ports, category, location, tickets, meetingPoint`.
 
 Older files with `destination` or `coverEmoji` still import; those fields just aren’t shown anymore.

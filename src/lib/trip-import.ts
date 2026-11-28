@@ -17,7 +17,7 @@ const bookingSchema = z
   .object({
     date: date.optional(), // which day it happens (hotels: check-in day)
     day: z.number().int().min(1).max(60).optional(), // or "day 3" instead of a date
-    type: z.string().optional(), // airfare | hotel | transportation | activity
+    type: z.string().optional(), // airfare | transportation | hotel | cruise | meal | activity
     title: z.string().trim().min(1).max(200),
     startTime: time,
     endTime: time,
@@ -46,6 +46,27 @@ const bookingSchema = z
     checkOut: date.optional(),
     roomType: str,
     guests: str,
+    // cruises (dates also accepted as checkIn/checkOut, ports as from/to)
+    ship: str,
+    cruiseLine: str,
+    cabin: str,
+    embarkPort: str,
+    disembarkPort: str,
+    embarkDate: date.optional(),
+    disembarkDate: date.optional(),
+    ports: z
+      .array(
+        z.object({
+          date,
+          port: str,
+          arrive: time,
+          depart: time,
+          allAboard: time,
+          atSea: z.boolean().optional(),
+        }),
+      )
+      .max(60)
+      .optional(),
     // activities
     category: str,
     location: str,
@@ -89,7 +110,7 @@ export type ImportPlan = {
   warnings: string[];
 };
 
-const TYPES: ActivityType[] = ["airfare", "transportation", "hotel", "meal", "activity"];
+const TYPES: ActivityType[] = ["airfare", "transportation", "hotel", "cruise", "meal", "activity"];
 const TYPE_ALIASES: Record<string, ActivityType> = {
   flight: "airfare",
   flights: "airfare",
@@ -97,6 +118,9 @@ const TYPE_ALIASES: Record<string, ActivityType> = {
   lodging: "hotel",
   stay: "hotel",
   accommodation: "hotel",
+  ship: "cruise",
+  sailing: "cruise",
+  "cruise ship": "cruise",
   car: "transportation",
   "rental car": "transportation",
   train: "transportation",
@@ -181,12 +205,15 @@ export function planImport(file: TripFile, members: Member[]): ImportPlan {
     return ids.length ? [...new Set(ids)] : undefined;
   };
 
-  const resolveDay = (b: { date?: string; day?: number; checkIn?: string; title: string }, label: string): number | null => {
+  const resolveDay = (
+    b: { date?: string; day?: number; checkIn?: string; embarkDate?: string; title: string },
+    label: string,
+  ): number | null => {
     if (b.day) {
       if (b.day > days.length) warnings.push(`${label} “${b.title}” is on day ${b.day}, after the trip ends — put on the last day.`);
       return Math.min(b.day, days.length) - 1;
     }
-    const d = b.date ?? b.checkIn;
+    const d = b.date ?? b.checkIn ?? b.embarkDate;
     if (!d) return null;
     const i = dayIso.indexOf(d);
     if (i >= 0) return i;
@@ -195,13 +222,33 @@ export function planImport(file: TripFile, members: Member[]): ImportPlan {
   };
 
   const toActivity = (b: z.infer<typeof bookingSchema>, dayIndex: number): Omit<Activity, "id"> => {
-    const { date: _d, day: _day, type, who, ...rest } = b;
+    const { date: _d, day: _day, type, who, embarkPort, disembarkPort, embarkDate, disembarkDate, ports, ...rest } = b;
     const clean: Record<string, unknown> = {};
     for (const [k, v] of Object.entries(rest)) {
       if (v === undefined || v === null || v === "") continue;
       clean[k] = v;
     }
     const t = toType(type);
+    if (t === "cruise") {
+      if (embarkPort && !clean["from"]) clean["from"] = embarkPort;
+      if (disembarkPort && !clean["to"]) clean["to"] = disembarkPort;
+      if (embarkDate && !clean["checkIn"]) clean["checkIn"] = embarkDate;
+      if (disembarkDate && !clean["checkOut"]) clean["checkOut"] = disembarkDate;
+      if (ports?.length) {
+        const pad = (x?: string) => (x ? x.padStart(5, "0") : undefined);
+        clean["ports"] = [...ports]
+          .sort((x, y) => x.date.localeCompare(y.date))
+          .map((p) =>
+            p.atSea
+              ? { date: p.date, atSea: true }
+              : Object.fromEntries(
+                  Object.entries({ date: p.date, port: p.port, arrive: pad(p.arrive), depart: pad(p.depart), allAboard: pad(p.allAboard) }).filter(
+                    ([, v]) => v,
+                  ),
+                ),
+          );
+      }
+    }
     return {
       ...(clean as Partial<Activity>),
       type: t,
@@ -211,6 +258,7 @@ export function planImport(file: TripFile, members: Member[]): ImportPlan {
       startTime: b.startTime ? b.startTime.padStart(5, "0") : undefined,
       endTime: b.endTime ? b.endTime.padStart(5, "0") : undefined,
       ...(t === "hotel" && !clean["hotelName"] ? { hotelName: b.title } : {}),
+      ...(t === "cruise" && !clean["ship"] ? { ship: b.title } : {}),
     } as Omit<Activity, "id">;
   };
 

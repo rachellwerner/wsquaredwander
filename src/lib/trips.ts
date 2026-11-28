@@ -1,17 +1,37 @@
-export type ActivityType = "airfare" | "transportation" | "hotel" | "meal" | "activity";
+export type ActivityType = "airfare" | "transportation" | "hotel" | "cruise" | "meal" | "activity";
 
-/** The five kinds of entries, in the order they're shown in filters and pickers. */
-export const BOOKING_TYPES: ActivityType[] = ["airfare", "transportation", "hotel", "meal", "activity"];
+/** The kinds of entries, in the order they're shown in filters and pickers. */
+export const BOOKING_TYPES: ActivityType[] = ["airfare", "transportation", "hotel", "cruise", "meal", "activity"];
+
+/** Entries that cover nights (shown in the calendar's Stay row). */
+export function isStay(type: string | undefined) {
+  const t = normalizeType(type);
+  return t === "hotel" || t === "cruise";
+}
+
+/** One stop on a cruise: a port of call (or a day at sea). */
+export type CruisePort = {
+  date: string; // YYYY-MM-DD
+  port?: string;
+  arrive?: string; // HH:MM
+  depart?: string; // HH:MM
+  allAboard?: string; // HH:MM
+  atSea?: boolean;
+};
 
 // Legacy values from earlier versions
 export function normalizeType(t: string | undefined): ActivityType {
   switch (t) {
     case "airfare":
     case "hotel":
+    case "cruise":
     case "transportation":
     case "meal":
     case "activity":
       return t;
+    case "ship":
+    case "sailing":
+      return "cruise";
     case "travel":
       return "transportation";
     case "meals":
@@ -83,6 +103,11 @@ export type Activity = {
   checkOut?: string; // ISO date
   roomType?: string;
   guests?: string;
+  // cruise (embark/disembark dates use checkIn/checkOut; embark/disembark ports use from/to)
+  ship?: string;
+  cruiseLine?: string;
+  cabin?: string;
+  ports?: CruisePort[];
   // activity
   category?: string; // activity: museum, wine tasting…  ·  meal: breakfast, lunch, dinner…
   location?: string;
@@ -129,6 +154,8 @@ export function placeQuery(a: Activity): string {
   switch (normalizeType(a.type)) {
     case "hotel":
       return [a.hotelName, a.address].filter(Boolean).join(", ");
+    case "cruise":
+      return a.from ? `${a.from} cruise port` : "";
     case "transportation":
       return a.pickup ?? "";
     case "airfare":
@@ -225,6 +252,7 @@ export const ACTIVITY_META: Record<ActivityType, { label: string; plural: string
     fg: "text-[var(--transportation-foreground)]",
   },
   hotel: { label: "Hotel", plural: "Hotels", bg: "bg-[var(--hotel)]", fg: "text-[var(--hotel-foreground)]" },
+  cruise: { label: "Cruise", plural: "Cruises", bg: "bg-[var(--cruise)]", fg: "text-[var(--cruise-foreground)]" },
   meal: { label: "Meal", plural: "Meals", bg: "bg-[var(--meal)]", fg: "text-[var(--meal-foreground)]" },
   activity: { label: "Activity", plural: "Activities", bg: "bg-[var(--activity)]", fg: "text-[var(--activity-foreground)]" },
 };
@@ -257,14 +285,14 @@ export function formatTime(t: string | undefined): string {
 }
 
 /**
- * Hotel for each night of the trip (index = day index; the night that starts that day).
- * Uses check-in/check-out when present, otherwise the day the hotel is on.
+ * Hotel or cruise ship for each night of the trip (index = day index; the night that starts that day).
+ * Uses check-in/check-out (cruise: embark/disembark) when present, otherwise the day the entry is on.
  */
 export function hotelNights(trip: Pick<Trip, "startDate" | "endDate" | "activities">): (Activity | null)[] {
   const days = daysBetween(trip.startDate, trip.endDate).map((d) => todayIso(d));
   const out: (Activity | null)[] = days.map(() => null);
   for (const a of trip.activities) {
-    if (normalizeType(a.type) !== "hotel") continue;
+    if (!isStay(a.type)) continue;
     if (a.checkIn && a.checkOut) {
       days.forEach((iso, i) => {
         if (iso >= a.checkIn! && iso < a.checkOut!) out[i] = a;
@@ -275,6 +303,29 @@ export function hotelNights(trip: Pick<Trip, "startDate" | "endDate" | "activiti
   }
   return out;
 }
+/** Number of nights between two ISO dates (0 if missing or reversed). */
+export function nightsBetween(from?: string, to?: string) {
+  if (!from || !to) return 0;
+  const ms = new Date(to + "T00:00:00").getTime() - new Date(from + "T00:00:00").getTime();
+  return Number.isFinite(ms) && ms > 0 ? Math.round(ms / 86400000) : 0;
+}
+
+/** A cruise's port of call on a given day, shown as its own stop in that day's list and calendar. */
+export type PortStop = { cruise: Activity; port: CruisePort; dayIndex: number };
+
+export function portStops(trip: Pick<Trip, "startDate" | "endDate" | "activities">): PortStop[] {
+  const days = daysBetween(trip.startDate, trip.endDate).map((d) => todayIso(d));
+  const out: PortStop[] = [];
+  for (const a of trip.activities) {
+    if (normalizeType(a.type) !== "cruise") continue;
+    for (const p of a.ports ?? []) {
+      const dayIndex = days.indexOf(p.date);
+      if (dayIndex >= 0 && !p.atSea && p.port) out.push({ cruise: a, port: p, dayIndex });
+    }
+  }
+  return out;
+}
+
 /** Bookings in time order; untimed ones go last. */
 export function sortActivities(list: Activity[]): Activity[] {
   return [...list].sort((a, b) => {

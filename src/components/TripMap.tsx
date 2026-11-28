@@ -11,6 +11,7 @@ import { geocodePlace } from "@/lib/geocode.functions";
 const PIN_COLORS: Record<string, string> = {
   airfare: "var(--airfare)",
   hotel: "var(--hotel)",
+  cruise: "var(--cruise)",
   transportation: "var(--transportation)",
   meal: "var(--meal)",
   activity: "var(--activity)",

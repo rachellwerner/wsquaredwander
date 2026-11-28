@@ -8,14 +8,17 @@ import {
   dayIndexFor,
   daysBetween,
   formatDayLabel,
+  formatTime,
   normalizeType,
+  portStops,
+  type PortStop,
   sortActivities,
   todayIso,
   tripPlace,
   uid,
 } from "@/lib/trips";
 import { ActivityCard } from "./ActivityCard";
-import { BOOKING_ICONS } from "./booking-icons";
+import { BOOKING_ICONS, PortIcon } from "./booking-icons";
 import type { BookingDraft } from "./BookingFields";
 
 // Leaflet touches `window`, so only load the map in the browser.
@@ -94,6 +97,7 @@ export function TripDayList({
     return c;
   }, [trip.activities]);
   const confirmedCount = useMemo(() => trip.activities.filter((a) => a.confirmed).length, [trip.activities]);
+  const ports = useMemo(() => portStops(trip), [trip]);
 
   if (days.length === 0) {
     return (
@@ -103,9 +107,9 @@ export function TripDayList({
     );
   }
 
-  /** Hotels live on their check-in day. */
+  /** Hotels and cruises live on their check-in / embark day. */
   const placeOnDay = (d: BookingDraft, fallback: number) => {
-    if (d.type === "hotel" && d.checkIn) {
+    if ((d.type === "hotel" || d.type === "cruise") && d.checkIn) {
       const i = dayIndexFor(trip, d.checkIn);
       if (i >= 0) return i;
     }
@@ -122,8 +126,19 @@ export function TripDayList({
     (status === "all" || (status === "confirmed") === !!a.confirmed);
   const filtering = filter !== "all" || status !== "all";
   const visibleDays = days
-    .map((date, dayIndex) => ({ date, dayIndex, items: sortActivities(trip.activities.filter((a) => a.dayIndex === dayIndex && matching(a))) }))
-    .filter((d) => !filtering || d.items.length > 0 || adding?.dayIndex === d.dayIndex);
+    .map((date, dayIndex) => ({
+      date,
+      dayIndex,
+      items: sortActivities(trip.activities.filter((a) => a.dayIndex === dayIndex && matching(a))),
+      // A cruise's port of call shows on its own day (the cruise itself lives on embark day).
+      stops: ports.filter((p) => p.dayIndex === dayIndex && matching(p.cruise) && p.cruise.dayIndex !== dayIndex),
+    }))
+    .filter((d) => !filtering || d.items.length > 0 || d.stops.length > 0 || adding?.dayIndex === d.dayIndex);
+
+  const showEntry = (id: string) => {
+    setOpen((o) => ({ ...o, [id]: true }));
+    setTimeout(() => document.getElementById(`entry-${id}`)?.scrollIntoView({ behavior: "smooth", block: "center" }), 40);
+  };
 
   return (
     <div>
@@ -135,7 +150,7 @@ export function TripDayList({
           aria-label="Type"
         >
           <FilterChip on={filter === "all"} onClick={() => setFilter("all")} label="All" count={trip.activities.length} />
-          {BOOKING_TYPES.map((t) => (
+          {BOOKING_TYPES.filter((t) => t !== "cruise" || counts.cruise > 0 || filter === "cruise").map((t) => (
             <FilterChip
               key={t}
               on={filter === t}
@@ -221,7 +236,7 @@ export function TripDayList({
       )}
 
       <div className={filtering ? "space-y-6" : "space-y-9"}>
-        {visibleDays.map(({ date, dayIndex, items }) => {
+        {visibleDays.map(({ date, dayIndex, items, stops }) => {
           const isToday = todayIso(date) === today;
           const newHere = adding?.dayIndex === dayIndex ? adding : null;
           const allForMap = sortActivities(trip.activities.filter((a) => a.dayIndex === dayIndex));
@@ -274,6 +289,9 @@ export function TripDayList({
               )}
 
               <div className="space-y-2">
+                {stops.map((s) => (
+                  <PortStopCard key={`${s.cruise.id}-${s.port.date}`} stop={s} onOpen={() => showEntry(s.cruise.id)} />
+                ))}
                 {items.map((a) => (
                   <div key={a.id} id={`entry-${a.id}`} className="scroll-mt-28 transition-shadow">
                     <ActivityCard
@@ -312,7 +330,7 @@ export function TripDayList({
                   />
                 )}
 
-                {items.length === 0 && !newHere && (
+                {items.length === 0 && stops.length === 0 && !newHere && (
                   <div className="rounded-lg border border-dashed bg-card/40 px-4 py-4 text-center text-sm text-muted-foreground">
                     Nothing planned yet.
                   </div>
@@ -354,6 +372,33 @@ function FilterChip({
       {Icon && <Icon className="h-3.5 w-3.5" />}
       {label}
       <span className={`tabular-nums ${on ? "opacity-80" : "opacity-60"}`}>{count}</span>
+    </button>
+  );
+}
+
+/** A cruise's port of call on its day: read-only, links back to the cruise entry. */
+function PortStopCard({ stop, onOpen }: { stop: PortStop; onOpen: () => void }) {
+  const { cruise, port } = stop;
+  const time = [formatTime(port.arrive), formatTime(port.depart)].filter(Boolean).join(" – ");
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      className="flex w-full items-start gap-2.5 rounded-xl border border-[var(--cruise)]/30 bg-[var(--cruise)]/5 p-2.5 text-left transition-shadow hover:shadow-md sm:gap-3 sm:p-3"
+    >
+      <span className="mt-0.5 h-5 w-4 shrink-0" />
+      <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${ACTIVITY_META.cruise.bg} ${ACTIVITY_META.cruise.fg}`}>
+        <PortIcon className="h-[18px] w-[18px]" />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="flex flex-wrap items-baseline gap-x-2">
+          <span className="font-serif text-base font-medium leading-snug sm:text-lg">Port: {port.port}</span>
+          {time && <span className="text-xs tabular-nums text-muted-foreground">{time}</span>}
+        </span>
+        <span className="mt-0.5 block truncate text-sm text-muted-foreground">
+          {[cruise.title, port.allAboard && `All aboard ${formatTime(port.allAboard)}`].filter(Boolean).join(" · ")}
+        </span>
+      </span>
     </button>
   );
 }

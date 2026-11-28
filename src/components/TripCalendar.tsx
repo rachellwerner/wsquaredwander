@@ -1,4 +1,4 @@
-// Whole-trip calendar: a column per day, a "Stay" row with one bar per hotel stay,
+// Whole-trip calendar: a column per day, a "Stay" row with one bar per hotel stay or cruise,
 // an "Anytime" row for untimed entries, then an hourly grid where each entry is a
 // soft block from its start to its end time. "Full screen" (in Comfortable spacing)
 // fits every day across the screen so nothing scrolls sideways.
@@ -13,11 +13,12 @@ import {
   formatShortDate,
   formatTime,
   hotelNights,
+  isStay,
   normalizeType,
   timeToMinutes,
   todayIso,
 } from "@/lib/trips";
-import { BOOKING_ICONS } from "./booking-icons";
+import { BOOKING_ICONS, PortIcon } from "./booking-icons";
 
 type Density = "compact" | "comfy";
 const GUTTER = 64; // px, time column
@@ -38,7 +39,11 @@ const dashed = (t: ActivityType): CSSProperties => ({
   outlineOffset: "-1.5px",
 });
 
-type Placed = { a: Activity; type: ActivityType; start: number; end: number; lane: number };
+type Placed = { a: Activity; type: ActivityType; start: number; end: number; lane: number; port?: boolean };
+
+/** Port-of-call blocks are stand-ins; clicking one opens the cruise they belong to. */
+const PORT_SEP = "::port::";
+const portParent = (a: Activity) => (a.id.includes(PORT_SEP) ? a.id.split(PORT_SEP)[0] : null);
 type Stay = { from: number; nights: number; hotel: Activity | null };
 
 function blockEnd(a: Activity, start: number): number {
@@ -132,7 +137,8 @@ export function TripCalendar({ trip, onSelect }: { trip: Trip; onSelect?: (a: Ac
   /** Opening an entry leaves full screen first (it jumps to the Itinerary). */
   const select = (a: Activity) => {
     if (full) exitFull();
-    onSelect?.(a);
+    const parent = portParent(a);
+    onSelect?.(parent ? (trip.activities.find((x) => x.id === parent) ?? a) : a);
   };
 
   const enterFull = () => {
@@ -171,10 +177,35 @@ export function TripCalendar({ trip, onSelect }: { trip: Trip; onSelect?: (a: Ac
     let lo = 8 * 60;
     let hi = 22 * 60;
     const raw: Omit<Placed, "lane">[][] = days.map(() => []);
-    for (const a of trip.activities) {
+    // Cruise ports of call become blocks (arrive → depart) on their own day.
+    const isoDays = days.map((d) => todayIso(d));
+    const portEntries: Activity[] = hidden.has("cruise")
+      ? []
+      : trip.activities
+          .filter((a) => normalizeType(a.type) === "cruise")
+          .flatMap((c) =>
+            (c.ports ?? []).flatMap((p) => {
+              const dayIndex = isoDays.indexOf(p.date);
+              if (dayIndex < 0) return [];
+              return [
+                {
+                  id: `${c.id}${PORT_SEP}${p.date}`,
+                  type: "cruise" as ActivityType,
+                  dayIndex,
+                  title: p.atSea ? "At sea" : p.port || "Port",
+                  startTime: p.atSea ? undefined : p.arrive,
+                  endTime: p.atSea ? undefined : p.depart,
+                  location: c.title,
+                  confirmed: c.confirmed,
+                },
+              ];
+            }),
+          );
+    for (const a of [...trip.activities, ...portEntries]) {
       if (a.dayIndex < 0 || a.dayIndex >= days.length) continue;
       const type = normalizeType(a.type);
-      if (type === "hotel" || hidden.has(type)) continue; // hotels live in the Stay row
+      // Hotels and cruises live in the Stay row (their ports are added above)
+      if ((isStay(type) && !portParent(a)) || hidden.has(type)) continue;
       const start = timeToMinutes(a.startTime);
       if (start == null) {
         untimed[a.dayIndex]!.push(a);
@@ -183,13 +214,16 @@ export function TripCalendar({ trip, onSelect }: { trip: Trip; onSelect?: (a: Ac
       const end = blockEnd(a, start);
       lo = Math.min(lo, start);
       hi = Math.max(hi, end);
-      raw[a.dayIndex]!.push({ a, type, start, end });
+      raw[a.dayIndex]!.push({ a, type, start, end, port: !!portParent(a) });
     }
     raw.forEach((items, i) => (perDay[i] = layDay(items)));
     return { perDay, untimed, firstHour: Math.floor(lo / 60), lastHour: Math.min(24, Math.ceil(hi / 60)) };
   }, [trip.activities, days, hidden]);
 
-  const stays = useMemo(() => (hidden.has("hotel") ? [] : stayBars(trip, days.length)), [trip, days.length, hidden]);
+  const stays = useMemo(
+    () => stayBars(trip, days.length).filter((s) => !hidden.has(s.hotel ? normalizeType(s.hotel.type) : "airfare")),
+    [trip, days.length, hidden],
+  );
 
   if (days.length === 0) {
     return (
@@ -345,7 +379,7 @@ export function TripCalendar({ trip, onSelect }: { trip: Trip; onSelect?: (a: Ac
             <div className="relative col-[2/-1] grid gap-y-1 py-1.5" style={{ gridTemplateColumns: "subgrid" }}>
               {stays.map((s) => {
                 const h = s.hotel;
-                const t: ActivityType = h ? "hotel" : "airfare";
+                const t: ActivityType = h ? normalizeType(h.type) : "airfare";
                 const Icon = BOOKING_ICONS[t];
                 return (
                   <button
@@ -387,7 +421,7 @@ export function TripCalendar({ trip, onSelect }: { trip: Trip; onSelect?: (a: Ac
                     <div key={i} className="mx-1 min-w-0 space-y-1" style={{ gridColumn: i + 1 }}>
                       {untimed[i]!.map((a) => {
                         const t = normalizeType(a.type);
-                        const Icon = BOOKING_ICONS[t];
+                        const Icon = portParent(a) ? PortIcon : BOOKING_ICONS[t];
                         return (
                           <button
                             key={a.id}
@@ -440,7 +474,7 @@ export function TripCalendar({ trip, onSelect }: { trip: Trip; onSelect?: (a: Ac
                   ))}
 
                   {perDay[i]!.map((p) => {
-                    const Icon = BOOKING_ICONS[p.type];
+                    const Icon = p.port ? PortIcon : BOOKING_ICONS[p.type];
                     const top = y(p.start) + 2;
                     const height = Math.max(26, y(p.end) - y(p.start) - 4);
                     const small = height < 44;
