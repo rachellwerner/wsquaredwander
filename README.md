@@ -8,17 +8,24 @@ Claude API (reading confirmation emails) · OpenStreetMap (maps).
 
 ## Who can do what
 
-| | Admin (Rachel) | Traveler, *can edit* | Traveler, view only |
-|---|---|---|---|
-| See trips | all | trips they're on | trips they're on |
-| Add / change bookings | ✓ | ✓ | — |
-| Start / close votes | ✓ | ✓ | — |
-| Vote | ✓ | ✓ | ✓ |
-| Create / delete trips, add people, invite | ✓ | — | — |
-| Email inbox | ✓ | — | — |
+Every trip has a **planner**: whoever created it (they can hand it to someone
+else). The planner decides who else on the trip can edit it.
+
+| | Admin (Rachel) | Trip planner | Traveler, *can edit* | Traveler, view only |
+|---|---|---|---|---|
+| See trips | all | trips they're on | trips they're on | trips they're on |
+| Add / change bookings, start / close votes | ✓ | ✓ | ✓ | — |
+| Vote | ✓ | ✓ | ✓ | ✓ |
+| Add people to the trip, turn *Can edit* on/off, delete the trip | ✓ | ✓ | — | — |
+| Create trips, import trip files | ✓ | ✓ | ✓ | ✓ |
+| Inbox + own forwarding address | ✓ | ✓ | ✓ | ✓ |
+| People page: add, invite, remove people, set roles | ✓ | — | — | — |
 
 These rules are enforced by the database itself (row-level security in
 `supabase/setup.sql`), not just hidden in the UI.
+
+**Updating an existing database:** run the `supabase/update-*.sql` files
+(in order) in Supabase → SQL Editor. Each one is safe to run more than once.
 
 ## One-time setup
 

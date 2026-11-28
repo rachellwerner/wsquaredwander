@@ -45,7 +45,7 @@ function TripView() {
   const { tripId } = Route.useParams();
   const { tab = "plan", focus } = Route.useSearch();
   const navigate = useNavigate();
-  const { trip, ready, canEdit, isAdmin, addActivity, updateActivity, removeActivity, deleteTrip } = useTrip(tripId);
+  const { trip, ready, canEdit, isPlanner, addActivity, updateActivity, removeActivity, deleteTrip } = useTrip(tripId);
   const { me } = useMe();
   const { polls } = usePolls(tripId);
   const openVotes = polls.filter((p) => p.status === "open").length;
@@ -88,7 +88,7 @@ function TripView() {
         showBack
         actions={
           <>
-            {isAdmin && <ShareButton trip={trip} />}
+            {isPlanner && <ShareButton trip={trip} />}
             {canEdit && (
               <Link to="/trip/$tripId/edit" params={{ tripId: trip.id }}>
                 <Button variant="secondary">
@@ -96,7 +96,7 @@ function TripView() {
                 </Button>
               </Link>
             )}
-            {isAdmin && (
+            {isPlanner && (
               <AlertDialog>
                 <AlertDialogTrigger asChild>
                   <Button variant="ghost" size="icon" aria-label="Delete trip">

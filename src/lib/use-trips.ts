@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { normalizeActivity, type Trip, type Activity, type TripPerson, uid } from "./trips";
 import { useAuth } from "./use-auth";
-import { useIsAdmin } from "./use-members";
+import { useIsAdmin, useMyMemberId } from "./use-members";
 
 type TripRow = {
   id: string;
@@ -13,6 +13,7 @@ type TripRow = {
   end_date: string | null;
   cover_emoji: string | null;
   activities: unknown;
+  planner_id?: string | null;
   trip_members?: {
     member_id: string;
     can_edit: boolean;
@@ -21,7 +22,7 @@ type TripRow = {
 };
 
 const TRIP_SELECT =
-  "id,title,destination,start_date,end_date,cover_emoji,activities," +
+  "id,title,destination,start_date,end_date,cover_emoji,activities,planner_id," +
   "trip_members(member_id,can_edit,member:members(id,name,user_id))";
 
 export function rowToTrip(row: TripRow): Trip {
@@ -43,6 +44,7 @@ export function rowToTrip(row: TripRow): Trip {
     coverEmoji: row.cover_emoji ?? "🌍",
     activities: activities.map((a) => ({ ...normalizeActivity(a), id: a.id ?? uid() })),
     people,
+    plannerId: row.planner_id ?? null,
   };
 }
 
@@ -62,6 +64,7 @@ export const TRIPS_KEY = ["trips"] as const;
 export function useTrips() {
   const { user, ready: authReady } = useAuth();
   const { isAdmin, ready: roleReady } = useIsAdmin();
+  const { memberId: myMemberId, ready: meReady } = useMyMemberId();
   const queryClient = useQueryClient();
   const key = [...TRIPS_KEY, user?.id ?? null];
 
@@ -150,18 +153,26 @@ export function useTrips() {
     [user, invalidate],
   );
 
+  /** Is the signed-in person this trip's planner (or the admin)? Planners manage people and can delete. */
+  const isPlanner = useCallback(
+    (trip: Trip | undefined) => !!trip && (isAdmin || (!!myMemberId && trip.plannerId === myMemberId)),
+    [isAdmin, myMemberId],
+  );
+
   /** Can the signed-in person change this trip? */
   const canEdit = useCallback(
     (trip: Trip | undefined) =>
-      !!trip && (isAdmin || trip.people.some((p) => p.userId === user?.id && p.canEdit)),
-    [isAdmin, user?.id],
+      !!trip && (isPlanner(trip) || trip.people.some((p) => p.userId === user?.id && p.canEdit)),
+    [isPlanner, user?.id],
   );
 
   return {
     trips: query.data ?? [],
-    ready: authReady && roleReady && !query.isLoading,
+    ready: authReady && roleReady && meReady && !query.isLoading,
     signedIn: !!user,
     isAdmin,
+    canCreate: !!myMemberId || isAdmin,
+    isPlanner,
     canEdit,
     saveTrip,
     patchTrip,
@@ -172,7 +183,7 @@ export function useTrips() {
 }
 
 export function useTrip(id: string | undefined) {
-  const { trips, ready, signedIn, isAdmin, canEdit, patchTrip, deleteTrip, refresh } = useTrips();
+  const { trips, ready, signedIn, isAdmin, isPlanner, canEdit, patchTrip, deleteTrip, refresh } = useTrips();
   const trip = trips.find((t) => t.id === id);
 
   const updateTrip = useCallback(
@@ -212,6 +223,7 @@ export function useTrip(id: string | undefined) {
     ready,
     signedIn,
     isAdmin,
+    isPlanner: isPlanner(trip),
     canEdit: canEdit(trip),
     updateTrip,
     addActivity,
@@ -222,7 +234,7 @@ export function useTrip(id: string | undefined) {
   };
 }
 
-/** Admin: add/remove people on a trip and set whether they can edit. */
+/** Planner (or admin): add/remove people on a trip, set whether they can edit, hand off the planner role. */
 export function useTripPeopleAdmin(tripId: string) {
   const queryClient = useQueryClient();
   const done = () => queryClient.invalidateQueries({ queryKey: TRIPS_KEY });
@@ -248,5 +260,20 @@ export function useTripPeopleAdmin(tripId: string) {
     [tripId],
   );
 
-  return { setPerson };
+  const setPlanner = useCallback(
+    async (memberId: string) => {
+      // Put the new planner on the trip first (only the current planner may change people).
+      const { error: memberError } = await supabase
+        .from("trip_members")
+        .upsert({ trip_id: tripId, member_id: memberId, can_edit: true });
+      if (memberError) throw memberError;
+      const { error } = await supabase.from("trips").update({ planner_id: memberId }).eq("id", tripId);
+      if (error) throw error;
+      await done();
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [tripId],
+  );
+
+  return { setPerson, setPlanner };
 }

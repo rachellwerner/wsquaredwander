@@ -41,6 +41,22 @@ export function useIsAdmin() {
   return { isAdmin: query.data === true, ready: ready && !query.isLoading };
 }
 
+/** The signed-in person's member id (null until their login is linked to a person). */
+export function useMyMemberId() {
+  const { user, ready } = useAuth();
+  const query = useQuery({
+    queryKey: ["my-member-id", user?.id ?? null],
+    enabled: ready && !!user,
+    queryFn: async () => {
+      if (!user) return null;
+      const { data, error } = await supabase.rpc("current_member_id");
+      if (error) throw error;
+      return (data as string | null) ?? null;
+    },
+  });
+  return { memberId: query.data ?? null, ready: ready && !query.isLoading };
+}
+
 /** The signed-in person's own member row (null until linked). */
 export function useMe() {
   const { user, ready } = useAuth();

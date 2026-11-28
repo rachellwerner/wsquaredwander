@@ -59,6 +59,7 @@ $$;
 create table public.trips (
   id uuid primary key default gen_random_uuid(),
   created_by uuid references auth.users(id) on delete set null default auth.uid(),
+  planner_id uuid references public.members(id) on delete set null,  -- set automatically to the creator
   title text not null default 'Untitled trip',
   destination text not null default '',
   start_date date,
@@ -79,9 +80,18 @@ create table public.trip_members (
 );
 create index trip_members_member_idx on public.trip_members (member_id);
 
-create or replace function public.can_view_trip(_trip uuid)
+-- The trip's planner (or the admin): manages who is on the trip and who can edit
+create or replace function public.is_trip_planner(_trip uuid)
 returns boolean language sql stable security definer set search_path = public as $$
   select public.is_admin() or exists (
+    select 1 from public.trips t
+    where t.id = _trip and t.planner_id is not null and t.planner_id = public.current_member_id()
+  )
+$$;
+
+create or replace function public.can_view_trip(_trip uuid)
+returns boolean language sql stable security definer set search_path = public as $$
+  select public.is_trip_planner(_trip) or exists (
     select 1 from public.trip_members tm
     join public.members m on m.id = tm.member_id
     where tm.trip_id = _trip and m.user_id = auth.uid()
@@ -90,7 +100,7 @@ $$;
 
 create or replace function public.can_edit_trip(_trip uuid)
 returns boolean language sql stable security definer set search_path = public as $$
-  select public.is_admin() or exists (
+  select public.is_trip_planner(_trip) or exists (
     select 1 from public.trip_members tm
     join public.members m on m.id = tm.member_id
     where tm.trip_id = _trip and m.user_id = auth.uid() and tm.can_edit
@@ -217,6 +227,27 @@ end; $$;
 create trigger members_guard_role before update on public.members
   for each row execute function public.guard_member_role();
 
+-- New trips: whoever creates it becomes the planner.
+-- Later, only the planner (or admin) can hand the planner role to someone else.
+create or replace function public.set_trip_planner() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if tg_op = 'INSERT' then
+    if auth.uid() is not null and not public.is_admin() then
+      new.planner_id := public.current_member_id();
+    elsif new.planner_id is null then
+      new.planner_id := public.current_member_id();
+    end if;
+  elsif new.planner_id is distinct from old.planner_id
+        and auth.uid() is not null
+        and not (public.is_admin() or old.planner_id = public.current_member_id()) then
+    raise exception 'Only the trip planner can hand off the planner role';
+  end if;
+  return new;
+end; $$;
+create trigger trips_set_planner before insert or update on public.trips
+  for each row execute function public.set_trip_planner();
+
 -- ---------------------------------------------------------------------
 -- Row-level security
 -- ---------------------------------------------------------------------
@@ -230,15 +261,10 @@ alter table public.profiles        enable row level security;
 alter table public.inbound_emails  enable row level security;
 alter table public.parsed_bookings enable row level security;
 
--- members: admin sees/manages everyone; others see themselves + people on their trips
+-- members: everyone with a login sees the People list (so they can add people to
+-- trips they plan); only the admin adds, changes or removes people
 create policy members_select on public.members for select to authenticated using (
-  public.is_admin()
-  or user_id = auth.uid()
-  or exists (
-    select 1 from public.trip_members mine
-    join public.trip_members theirs on theirs.trip_id = mine.trip_id
-    where mine.member_id = public.current_member_id() and theirs.member_id = members.id
-  )
+  public.is_admin() or public.current_member_id() is not null
 );
 create policy members_admin_insert on public.members for insert to authenticated with check (public.is_admin());
 create policy members_admin_update on public.members for update to authenticated using (public.is_admin()) with check (public.is_admin());
@@ -247,13 +273,14 @@ create policy members_admin_delete on public.members for delete to authenticated
 
 -- trips
 create policy trips_select on public.trips for select to authenticated using (public.can_view_trip(id));
-create policy trips_insert on public.trips for insert to authenticated with check (public.is_admin());
+create policy trips_insert on public.trips for insert to authenticated with check (public.current_member_id() is not null);
 create policy trips_update on public.trips for update to authenticated using (public.can_edit_trip(id)) with check (public.can_edit_trip(id));
-create policy trips_delete on public.trips for delete to authenticated using (public.is_admin());
+create policy trips_delete on public.trips for delete to authenticated using (public.is_trip_planner(id));
 
--- trip_members: visible to anyone on the trip; only admin changes it
-create policy trip_members_select on public.trip_members for select to authenticated using (public.can_view_trip(trip_id));
-create policy trip_members_admin  on public.trip_members for all to authenticated using (public.is_admin()) with check (public.is_admin());
+-- trip_members: visible to anyone on the trip; the planner (or admin) changes it
+create policy trip_members_select  on public.trip_members for select to authenticated using (public.can_view_trip(trip_id));
+create policy trip_members_planner on public.trip_members for all to authenticated
+  using (public.is_trip_planner(trip_id)) with check (public.is_trip_planner(trip_id));
 
 -- polls + options: anyone on the trip sees them; editors manage them
 create policy polls_select on public.polls for select to authenticated using (public.can_view_trip(trip_id));
@@ -293,9 +320,10 @@ grant select, insert, update, delete on
 to authenticated;
 grant all on all tables in schema public to service_role;
 
-revoke execute on function public.handle_new_user(), public.touch_updated_at(), public.guard_member_role()
+revoke execute on function public.handle_new_user(), public.touch_updated_at(), public.guard_member_role(),
+  public.set_trip_planner()
   from public, anon, authenticated;
-revoke execute on function public.is_admin(), public.current_member_id(),
+revoke execute on function public.is_admin(), public.current_member_id(), public.is_trip_planner(uuid),
   public.can_view_trip(uuid), public.can_edit_trip(uuid) from public, anon;
-grant execute on function public.is_admin(), public.current_member_id(),
+grant execute on function public.is_admin(), public.current_member_id(), public.is_trip_planner(uuid),
   public.can_view_trip(uuid), public.can_edit_trip(uuid) to authenticated, service_role;

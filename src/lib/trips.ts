@@ -106,6 +106,8 @@ export type Trip = {
   coverEmoji?: string;
   activities: Activity[];
   people: TripPerson[];
+  /** Member id of the trip's planner (decides who can edit). */
+  plannerId?: string | null;
 };
 
 /** Today's date in the traveler's local time, as YYYY-MM-DD. */
