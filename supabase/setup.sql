@@ -60,6 +60,7 @@ create table public.trips (
   id uuid primary key default gen_random_uuid(),
   created_by uuid references auth.users(id) on delete set null default auth.uid(),
   planner_id uuid references public.members(id) on delete set null,  -- set automatically to the creator
+  parent_trip_id uuid references public.trips(id) on delete set null, -- linked trip → its main trip
   title text not null default 'Untitled trip',
   destination text not null default '',
   start_date date,
@@ -70,6 +71,7 @@ create table public.trips (
   updated_at timestamptz not null default now()
 );
 create index trips_start_idx on public.trips (start_date desc);
+create index trips_parent_idx on public.trips (parent_trip_id);
 
 create table public.trip_members (
   trip_id uuid not null references public.trips(id) on delete cascade,
@@ -248,6 +250,31 @@ end; $$;
 create trigger trips_set_planner before insert or update on public.trips
   for each row execute function public.set_trip_planner();
 
+-- Linked trips: one level deep, and only to a main trip you can see.
+create or replace function public.guard_trip_parent() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if new.parent_trip_id is null
+     or (tg_op = 'UPDATE' and new.parent_trip_id is not distinct from old.parent_trip_id) then
+    return new;
+  end if;
+  if new.parent_trip_id = new.id then
+    raise exception 'A trip can''t be linked to itself';
+  end if;
+  if exists (select 1 from public.trips p where p.id = new.parent_trip_id and p.parent_trip_id is not null) then
+    raise exception 'Link to the main trip, not to another linked trip';
+  end if;
+  if tg_op = 'UPDATE' and exists (select 1 from public.trips c where c.parent_trip_id = new.id) then
+    raise exception 'This trip already has linked trips, so it can''t be linked to another one';
+  end if;
+  if auth.uid() is not null and not public.can_view_trip(new.parent_trip_id) then
+    raise exception 'You can only link to a trip you''re on';
+  end if;
+  return new;
+end; $$;
+create trigger trips_guard_parent before insert or update on public.trips
+  for each row execute function public.guard_trip_parent();
+
 -- ---------------------------------------------------------------------
 -- Row-level security
 -- ---------------------------------------------------------------------
@@ -321,7 +348,7 @@ to authenticated;
 grant all on all tables in schema public to service_role;
 
 revoke execute on function public.handle_new_user(), public.touch_updated_at(), public.guard_member_role(),
-  public.set_trip_planner()
+  public.set_trip_planner(), public.guard_trip_parent()
   from public, anon, authenticated;
 revoke execute on function public.is_admin(), public.current_member_id(), public.is_trip_planner(uuid),
   public.can_view_trip(uuid), public.can_edit_trip(uuid) from public, anon;
