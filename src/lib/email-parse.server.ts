@@ -1,19 +1,21 @@
 import type { Activity, ActivityType } from "./trips";
 
-const TYPES: ActivityType[] = ["airfare", "transportation", "hotel", "meal", "activity"];
+const TYPES: ActivityType[] = ["airfare", "transportation", "hotel", "cruise", "meal", "activity"];
 
 export type ParsedBooking = Omit<Activity, "id" | "dayIndex"> & { date?: string };
 
 const SYSTEM_PROMPT = `You extract travel bookings from confirmation emails.
 Return STRICT JSON: {"bookings":[...]} and nothing else.
 Each booking object may use these keys only:
-type (one of "airfare","transportation","hotel","meal","activity" — "meal" for restaurant reservations), title, date (YYYY-MM-DD, the date the booking happens or the hotel check-in date),
+type (one of "airfare","transportation","hotel","cruise","meal","activity" — "meal" for restaurant reservations), title, date (YYYY-MM-DD, the date the booking happens, the hotel check-in date or the cruise embark date),
 startTime (HH:MM 24h), endTime, notes, url, confirmation, cost,
 mode, from, to, duration,
 airline, flightNumber, seats, terminal,
 provider, pickup, dropoff,
 hotelName, address, checkIn (YYYY-MM-DD), checkOut (YYYY-MM-DD), roomType, guests,
-category, location, tickets, meetingPoint.
+category, location, tickets, meetingPoint,
+ship, cruiseLine, cabin, ports (array of {"date":"YYYY-MM-DD","port":"Naples","arrive":"HH:MM","depart":"HH:MM","atSea":true|false}).
+For a cruise: title = ship name, from/to = embark/disembark port, checkIn/checkOut = embark/disembark dates, startTime = boarding time.
 Rules: one object per distinct booking (a round-trip flight is TWO objects, outbound and return).
 Omit keys you cannot find — never invent values. Keep title short and human ("Flight to Rome", "Hotel Santa Croce").
 If the email contains no travel booking, return {"bookings":[]}.
@@ -32,6 +34,7 @@ const STRING_KEYS = [
   "provider", "pickup", "dropoff",
   "hotelName", "address", "checkIn", "checkOut", "roomType", "guests",
   "category", "location", "tickets", "meetingPoint",
+  "ship", "cruiseLine", "cabin",
   "date",
 ] as const;
 
@@ -49,7 +52,23 @@ export function sanitizeBookings(raw: unknown): ParsedBooking[] {
       const value = clean(src[key]);
       if (value !== undefined) booking[key] = value;
     }
-    if (!booking["title"]) booking["title"] = type === "hotel" ? "Hotel stay" : "Booking";
+    if (type === "cruise" && Array.isArray(src["ports"])) {
+      const time = (v: unknown) => (typeof v === "string" && /^\d{1,2}:\d{2}$/.test(v.trim()) ? v.trim().padStart(5, "0") : undefined);
+      const ports = (src["ports"] as unknown[])
+        .slice(0, 60)
+        .map((p) => (p && typeof p === "object" ? (p as Record<string, unknown>) : {}))
+        .filter((p) => typeof p["date"] === "string" && /^\d{4}-\d{2}-\d{2}$/.test(p["date"] as string))
+        .map((p) =>
+          p["atSea"] === true
+            ? { date: p["date"] as string, atSea: true }
+            : Object.fromEntries(
+                Object.entries({ date: p["date"], port: clean(p["port"]), arrive: time(p["arrive"]), depart: time(p["depart"]) }).filter(([, v]) => v),
+              ),
+        )
+        .filter((p) => p["atSea"] || p["port"]);
+      if (ports.length) booking["ports"] = ports;
+    }
+    if (!booking["title"]) booking["title"] = type === "hotel" ? "Hotel stay" : type === "cruise" ? "Cruise" : "Booking";
     booking["confirmed"] = true; // it came from a confirmation email
     out.push(booking as ParsedBooking);
   }
