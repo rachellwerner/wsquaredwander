@@ -24,6 +24,12 @@ else). The planner decides who else on the trip can edit it.
 These rules are enforced by the database itself (row-level security in
 `supabase/setup.sql`), not just hidden in the UI.
 
+**Linked trips:** when part of the group splits off or joins (e.g. a couple's
+Kerry getaway before the family trip), add a *linked trip* from the main trip's
+page. Each linked trip has its own people, planner and calendar; the **Total
+trip** tab shows the main trip and its linked trips side by side. You only see
+linked trips you're on.
+
 **Updating an existing database:** run the `supabase/update-*.sql` files
 (in order) in Supabase → SQL Editor. Each one is safe to run more than once.
 
