@@ -153,7 +153,7 @@ export function TripDayList({
           aria-label="Type"
         >
           <FilterChip on={filter === "all"} onClick={() => setFilter("all")} label="All" count={trip.activities.length} />
-          {BOOKING_TYPES.filter((t) => t !== "cruise" || counts.cruise > 0 || filter === "cruise").map((t) => (
+          {BOOKING_TYPES.map((t) => (
             <FilterChip
               key={t}
               on={filter === t}
