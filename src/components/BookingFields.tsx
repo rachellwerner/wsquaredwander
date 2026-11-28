@@ -1,14 +1,14 @@
 // The fields for one itinerary entry, split into the always-visible summary
 // and the optional details. Used by the inline card editor and the vote-option dialog.
 import type { ReactNode } from "react";
-import { Check } from "lucide-react";
+import { Check, Plus, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { WhoChips } from "@/components/WhoChips";
-import { BOOKING_ICONS } from "@/components/booking-icons";
-import type { Activity, ActivityType, TripPerson } from "@/lib/trips";
+import { BOOKING_ICONS, PortIcon } from "@/components/booking-icons";
+import type { Activity, ActivityType, CruisePort, TripPerson } from "@/lib/trips";
 import { ACTIVITY_META, BOOKING_TYPES, placeQuery } from "@/lib/trips";
 
 export type BookingDraft = Omit<Activity, "id"> & { id?: string };
@@ -18,6 +18,7 @@ const TITLE_PLACEHOLDER: Record<ActivityType, string> = {
   airfare: "Flight to Dublin",
   transportation: "Drive to Kenmare",
   hotel: "The Shelbourne",
+  cruise: "Celebrity Beyond",
   meal: "Dinner at Chapter One",
   activity: "Guinness Storehouse",
 };
@@ -26,6 +27,7 @@ const TIME_LABELS: Record<ActivityType, [string, string]> = {
   airfare: ["Departs", "Arrives"],
   transportation: ["Departs", "Arrives"],
   hotel: ["Check-in time", "Check-out time"],
+  cruise: ["Boarding", "Off the ship"],
   meal: ["Reservation", "Until"],
   activity: ["Starts", "Ends"],
 };
@@ -160,7 +162,90 @@ export function ConfirmedToggle({
   );
 }
 
-/** Row of five icon buttons for choosing the kind of entry. */
+/** Next calendar day after an ISO date. */
+function nextDay(iso: string) {
+  const d = new Date(iso + "T00:00:00");
+  if (Number.isNaN(d.getTime())) return "";
+  d.setDate(d.getDate() + 1);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+/** Ports of call (and sea days) for a cruise: one row per stop. */
+function PortsEditor({ draft, set }: { draft: BookingDraft; set: Setter }) {
+  const ports = draft.ports ?? [];
+  const update = (i: number, patch: Partial<CruisePort>) =>
+    set(
+      "ports",
+      ports.map((p, j) => (j === i ? { ...p, ...patch } : p)),
+    );
+  const add = () => {
+    const last = ports[ports.length - 1]?.date || draft.checkIn || "";
+    set("ports", [...ports, { date: last ? nextDay(last) : "" }]);
+  };
+  const fillDays = () => {
+    if (!draft.checkIn || !draft.checkOut) return;
+    const out: CruisePort[] = [];
+    for (let d = nextDay(draft.checkIn); d && d < draft.checkOut; d = nextDay(d)) out.push({ date: d });
+    set("ports", out);
+  };
+  return (
+    <div>
+      <div className="mb-1.5 flex items-center justify-between gap-2">
+        <Label className="text-xs font-medium text-muted-foreground">Ports of call</Label>
+        {ports.length === 0 && draft.checkIn && draft.checkOut && (
+          <button type="button" onClick={fillDays} className="text-xs font-medium text-primary hover:underline">
+            Add a row for each day
+          </button>
+        )}
+      </div>
+      <div className="space-y-2">
+        {ports.map((p, i) => (
+          <div key={i} className="grid grid-cols-[1fr_1fr_auto] gap-2 rounded-lg border bg-background/60 p-2 sm:grid-cols-[8.5rem_1fr_6.5rem_6.5rem_auto_auto] sm:items-center sm:border-0 sm:bg-transparent sm:p-0">
+            <Input type="date" aria-label="Date" value={p.date ?? ""} onChange={(e) => update(i, { date: e.target.value })} />
+            <Input
+              aria-label="Port"
+              placeholder={p.atSea ? "At sea" : "Naples"}
+              disabled={p.atSea}
+              value={p.atSea ? "" : (p.port ?? "")}
+              onChange={(e) => update(i, { port: e.target.value })}
+              className="col-span-1"
+            />
+            <button
+              type="button"
+              aria-label="Remove stop"
+              onClick={() => set("ports", ports.filter((_, j) => j !== i))}
+              className="row-span-1 flex h-9 w-9 items-center justify-center rounded-md text-muted-foreground hover:bg-secondary sm:order-last"
+            >
+              <X className="h-4 w-4" />
+            </button>
+            <Input type="time" aria-label="Arrive" title="Arrive" disabled={p.atSea} value={p.arrive ?? ""} onChange={(e) => update(i, { arrive: e.target.value })} />
+            <Input type="time" aria-label="Depart" title="Depart" disabled={p.atSea} value={p.depart ?? ""} onChange={(e) => update(i, { depart: e.target.value })} />
+            <label className="flex items-center gap-1.5 text-xs text-muted-foreground">
+              <input
+                type="checkbox"
+                checked={!!p.atSea}
+                onChange={(e) =>
+                  update(i, e.target.checked ? { atSea: true, port: "", arrive: "", depart: "", allAboard: "" } : { atSea: false })
+                }
+              />
+              At sea
+            </label>
+          </div>
+        ))}
+      </div>
+      <button type="button" onClick={add} className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline">
+        <Plus className="h-3.5 w-3.5" /> Add a port or sea day
+      </button>
+      {ports.length > 0 && (
+        <p className="mt-1 flex items-center gap-1 text-[11px] text-muted-foreground">
+          <PortIcon className="h-3 w-3" /> Each port shows up on its day in the itinerary and calendar.
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** Row of icon buttons for choosing the kind of entry. */
 export function TypePicker({ value, onChange }: { value: ActivityType; onChange: (t: ActivityType) => void }) {
   return (
     <div role="radiogroup" aria-label="Kind of entry" className="flex flex-wrap gap-1.5">
@@ -230,6 +315,17 @@ export function BookingSummaryFields({ draft, set, autoFocus }: { draft: Booking
           <Text draft={draft} set={set} k="address" label="Address" placeholder="27 St Stephen's Green, Dublin" className="col-span-2" />
         </div>
       )}
+      {draft.type === "cruise" && (
+        <>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-6">
+            <Text draft={draft} set={set} k="from" label="Embark port" placeholder="Civitavecchia (Rome)" className="col-span-2 sm:col-span-3" />
+            <Text draft={draft} set={set} k="checkIn" label="Embark date" type="date" className="sm:col-span-3" />
+            <Text draft={draft} set={set} k="to" label="Disembark port" placeholder="Barcelona" className="col-span-2 sm:col-span-3" />
+            <Text draft={draft} set={set} k="checkOut" label="Disembark date" type="date" className="sm:col-span-3" />
+          </div>
+          <PortsEditor draft={draft} set={set} />
+        </>
+      )}
       {draft.type === "meal" && (
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           <Pick draft={draft} set={set} k="category" label="Meal" options={MEAL_KINDS} placeholder="Dinner…" />
@@ -279,6 +375,13 @@ export function BookingDetailFields({
           <Text draft={draft} set={set} k="guests" label="Guests" placeholder="4" />
         </div>
       )}
+      {draft.type === "cruise" && (
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <Text draft={draft} set={set} k="cruiseLine" label="Cruise line" placeholder="Celebrity Cruises" className="col-span-2" />
+          <Text draft={draft} set={set} k="cabin" label="Cabin" placeholder="9214 · Veranda" />
+          <Text draft={draft} set={set} k="guests" label="Guests" placeholder="2" />
+        </div>
+      )}
       {draft.type === "meal" && (
         <div className="grid grid-cols-2 gap-3">
           <Text draft={draft} set={set} k="guests" label="Party size" placeholder="6" />
@@ -319,6 +422,25 @@ export function prepareForSave<T extends BookingDraft>(draft: T): T {
     if (val === "" || val === undefined) continue;
     if (Array.isArray(val) && val.length === 0) continue;
     next[k] = val;
+  }
+  // Cruise ports: drop blank rows and empty times; keep them in date order.
+  if (Array.isArray(next.ports)) {
+    const ports = (next.ports as CruisePort[])
+      .map((p) => {
+        const clean: CruisePort = { date: p.date };
+        if (p.atSea) clean.atSea = true;
+        else {
+          if (p.port?.trim()) clean.port = p.port.trim();
+          if (p.arrive) clean.arrive = p.arrive;
+          if (p.depart) clean.depart = p.depart;
+          if (p.allAboard) clean.allAboard = p.allAboard;
+        }
+        return clean;
+      })
+      .filter((p) => p.date && (p.atSea || p.port))
+      .sort((a, b) => a.date.localeCompare(b.date));
+    if (ports.length) next.ports = ports;
+    else delete next.ports;
   }
   const out = next as T;
   if (out.geocodedFrom !== undefined && placeQuery(out as unknown as Activity) !== out.geocodedFrom) {

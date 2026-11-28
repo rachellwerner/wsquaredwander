@@ -4,7 +4,7 @@ import type { Activity, TripPerson } from "@/lib/trips";
 import { ACTIVITY_META, formatTime, mapsLink, normalizeType } from "@/lib/trips";
 import { Button } from "@/components/ui/button";
 import { WhoBadges } from "@/components/WhoChips";
-import { BOOKING_ICONS } from "@/components/booking-icons";
+import { BOOKING_ICONS, PortIcon } from "@/components/booking-icons";
 import {
   BookingDetailFields,
   BookingSummaryFields,
@@ -40,6 +40,10 @@ function summaryLine(a: BookingDraft): string {
       const n = nights(a);
       return join(n ? `${n} night${n === 1 ? "" : "s"}` : "", a.checkIn && `${shortDate(a.checkIn)} – ${shortDate(a.checkOut)}`);
     }
+    case "cruise": {
+      const n = nights(a);
+      return join(n ? `${n} night${n === 1 ? "" : "s"}` : "", route(a.from, a.to), a.cabin && `Cabin ${a.cabin}`);
+    }
     case "meal":
       return join(a.category, a.location);
     default:
@@ -50,9 +54,9 @@ function summaryLine(a: BookingDraft): string {
 function hasDetails(a: BookingDraft) {
   const keys: (keyof BookingDraft)[] = [
     "notes", "url", "confirmation", "cost", "duration", "terminal", "seats", "provider",
-    "roomType", "guests", "address", "meetingPoint", "tickets",
+    "roomType", "guests", "address", "meetingPoint", "tickets", "cruiseLine", "cabin",
   ];
-  return keys.some((k) => !!a[k]) || (a.who?.length ?? 0) > 0 || !!mapsLink(a as Activity);
+  return keys.some((k) => !!a[k]) || (a.ports?.length ?? 0) > 0 || (a.who?.length ?? 0) > 0 || !!mapsLink(a as Activity);
 }
 
 /**
@@ -261,6 +265,31 @@ export function ActivityCard({
             <p className="text-muted-foreground">
               {[a.roomType, a.guests && `${a.guests} guests`].filter(Boolean).join(" · ")}
             </p>
+          )}
+          {type === "cruise" && (a.cruiseLine || a.guests) && (
+            <p className="text-muted-foreground">
+              {[a.cruiseLine, a.guests && `${a.guests} guests`].filter(Boolean).join(" · ")}
+            </p>
+          )}
+          {type === "cruise" && (a.ports?.length ?? 0) > 0 && (
+            <ol className="my-1 divide-y divide-dashed rounded-lg border border-dashed">
+              {a.ports!.map((p, i) => (
+                <li key={i} className="grid grid-cols-[4.5rem_1fr_auto] items-center gap-2 px-2.5 py-1.5 text-sm">
+                  <span className="text-xs text-muted-foreground">{shortDate(p.date)}</span>
+                  {p.atSea ? (
+                    <span className="italic text-muted-foreground">At sea</span>
+                  ) : (
+                    <span className="inline-flex min-w-0 items-center gap-1.5">
+                      <PortIcon className="h-3.5 w-3.5 shrink-0 text-[var(--cruise)]" />
+                      <span className="truncate">{p.port}</span>
+                    </span>
+                  )}
+                  <span className="text-xs tabular-nums text-muted-foreground">
+                    {[formatTime(p.arrive), formatTime(p.depart)].filter(Boolean).join(" – ")}
+                  </span>
+                </li>
+              ))}
+            </ol>
           )}
           {type === "meal" && a.guests && <p className="text-muted-foreground">Party of {a.guests}</p>}
           {type === "activity" && (a.meetingPoint || a.tickets) && (
