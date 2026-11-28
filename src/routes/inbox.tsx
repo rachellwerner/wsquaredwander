@@ -58,7 +58,9 @@ function dayIndexFor(trip: Trip, date: string | null): number {
 
 function InboxPage() {
   const { user, ready: authReady } = useAuth();
-  const { trips, patchTrip } = useTrips();
+  const { trips: allTrips, patchTrip, canEdit } = useTrips();
+  // Bookings can only be added to trips you're allowed to change.
+  const trips = allTrips.filter((t) => canEdit(t));
   const queryClient = useQueryClient();
   const [pasteOpen, setPasteOpen] = useState(false);
   const fetchAddress = useServerFn(getForwardingAddress);

@@ -41,7 +41,7 @@ function daysUntil(iso: string, today: string) {
 function Index() {
   const navigate = useNavigate();
   const { user, ready: authReady } = useAuth();
-  const { trips, ready, isAdmin, createTrip } = useTrips();
+  const { trips, ready, canCreate, createTrip } = useTrips();
   const [newOpen, setNewOpen] = useState(false);
   const [pasteOpen, setPasteOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
@@ -77,7 +77,7 @@ function Index() {
               Plan it. Live it. Remember it.
             </h1>
           </div>
-          {isAdmin && (
+          {canCreate && (
             <div className="flex flex-wrap gap-2">
               <Button variant="outline" onClick={() => setImportOpen(true)}>
                 <FileUp className="mr-1.5 h-4 w-4" /> Import
@@ -100,11 +100,11 @@ function Index() {
             </div>
             <h3 className="font-serif text-xl font-medium">No trips yet</h3>
             <p className="mt-1 text-sm text-muted-foreground">
-              {isAdmin
+              {canCreate
                 ? "Start planning your next family adventure."
                 : "When you’re added to a trip, it’ll show up here."}
             </p>
-            {isAdmin && (
+            {canCreate && (
               <div className="mt-5 flex flex-wrap justify-center gap-2">
                 <Button onClick={() => setNewOpen(true)}>
                   <Plus className="mr-1 h-4 w-4" /> Create your first trip

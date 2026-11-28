@@ -22,7 +22,7 @@ type Details = Pick<Trip, "title" | "startDate" | "endDate">;
 function TripEdit() {
   const { tripId } = Route.useParams();
   const navigate = useNavigate();
-  const { trip, ready, canEdit, isAdmin, updateTrip } = useTrip(tripId);
+  const { trip, ready, canEdit, isAdmin, isPlanner, updateTrip } = useTrip(tripId);
 
   // Edit a local copy and save shortly after typing stops.
   const [draft, setDraft] = useState<Details | null>(null);
@@ -131,7 +131,7 @@ function TripEdit() {
           </div>
         </div>
 
-        {isAdmin && <TripPeople trip={trip} />}
+        <TripPeople trip={trip} manage={isPlanner} isAdmin={isAdmin} />
 
         <section className="mt-12 border-t pt-8">
           <h2 className="font-serif text-xl font-medium">Trip file</h2>
@@ -148,15 +148,15 @@ function TripEdit() {
   );
 }
 
-function TripPeople({ trip }: { trip: Trip }) {
+function TripPeople({ trip, manage, isAdmin }: { trip: Trip; manage: boolean; isAdmin: boolean }) {
   const { members, loading } = useMembers();
-  const { setPerson } = useTripPeopleAdmin(trip.id);
+  const { setPerson, setPlanner } = useTripPeopleAdmin(trip.id);
   const [busy, setBusy] = useState<string | null>(null);
 
-  const run = async (memberId: string, on: boolean, canEdit = false) => {
+  const run = async (memberId: string, action: () => Promise<void>) => {
     setBusy(memberId);
     try {
-      await setPerson(memberId, on, canEdit);
+      await action();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Could not update that person");
     } finally {
@@ -164,71 +164,121 @@ function TripPeople({ trip }: { trip: Trip }) {
     }
   };
 
+  const planner = members.find((m) => m.id === trip.plannerId);
+  // Planners see everyone they could add; everyone else just sees who's going.
+  const list = manage ? members : members.filter((m) => trip.people.some((p) => p.memberId === m.id));
+
   return (
     <section className="mt-12 border-t pt-8">
       <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
         <div>
           <h2 className="font-serif text-2xl font-medium">People on this trip</h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            Only people added here can see the trip. Turn on <span className="font-medium">Can edit</span> to let
-            them add and change bookings.
+            {manage ? (
+              <>
+                Only people added here can see the trip. Turn on <span className="font-medium">Can edit</span> to let
+                them add and change bookings.
+              </>
+            ) : (
+              <>
+                {planner ? <span className="font-medium">{planner.name}</span> : "The trip’s planner"} plans this
+                trip and decides who can edit it.
+              </>
+            )}
           </p>
         </div>
-        <Link to="/users">
-          <Button variant="outline" size="sm">
-            <UserPlus className="mr-1.5 h-4 w-4" /> Add someone new
-          </Button>
-        </Link>
+        {isAdmin && (
+          <Link to="/users">
+            <Button variant="outline" size="sm">
+              <UserPlus className="mr-1.5 h-4 w-4" /> Add someone new
+            </Button>
+          </Link>
+        )}
       </div>
 
       {loading ? null : (
         <ul className="divide-y rounded-xl border bg-card">
-          {members.map((m) => {
-              const onTrip = trip.people.find((p) => p.memberId === m.id);
-              return (
-                <li key={m.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
-                  <button
-                    type="button"
-                    disabled={busy === m.id}
-                    onClick={() => run(m.id, !onTrip)}
-                    className="flex min-w-0 flex-1 items-center gap-3 text-left"
-                    aria-pressed={!!onTrip}
+          {list.map((m) => {
+            const onTrip = trip.people.find((p) => p.memberId === m.id);
+            const isTripPlanner = m.id === trip.plannerId;
+            return (
+              <li key={m.id} className="flex flex-wrap items-center gap-3 px-4 py-3">
+                <button
+                  type="button"
+                  disabled={!manage || busy === m.id || isTripPlanner}
+                  onClick={() => run(m.id, () => setPerson(m.id, !onTrip))}
+                  className="flex min-w-0 flex-1 items-center gap-3 text-left disabled:cursor-default"
+                  aria-pressed={!!onTrip}
+                >
+                  <span
+                    className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${
+                      onTrip || isTripPlanner ? "bg-primary text-primary-foreground" : "bg-secondary text-foreground/60"
+                    }`}
                   >
-                    <span
-                      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-xs font-semibold ${
-                        onTrip ? "bg-primary text-primary-foreground" : "bg-secondary text-foreground/60"
-                      }`}
-                    >
-                      {onTrip ? <Check className="h-4 w-4" /> : initials(m.name)}
+                    {manage && onTrip ? <Check className="h-4 w-4" /> : initials(m.name)}
+                  </span>
+                  <span className="min-w-0">
+                    <span className="block truncate font-medium">{m.name}</span>
+                    <span className="block truncate text-xs text-muted-foreground">
+                      {isTripPlanner ? "Planner" : onTrip ? "On this trip" : "Tap to add"}
+                      {!m.email ? " · no login" : !m.userId ? " · hasn’t signed in yet" : ""}
                     </span>
-                    <span className="min-w-0">
-                      <span className="block truncate font-medium">{m.name}</span>
-                      <span className="block truncate text-xs text-muted-foreground">
-                        {onTrip ? "On this trip" : "Tap to add"}
-                        {!m.email ? " · no login" : !m.userId ? " · hasn’t signed in yet" : ""}
-                      </span>
-                    </span>
-                  </button>
-                  {onTrip && m.email && m.role !== "admin" && (
-                    <label className="flex items-center gap-2 text-sm text-muted-foreground">
-                      Can edit
-                      <Switch
-                        checked={onTrip.canEdit}
-                        disabled={busy === m.id}
-                        onCheckedChange={(v) => run(m.id, true, v)}
-                      />
-                    </label>
-                  )}
-                </li>
-              );
-            })}
-          {members.length <= 1 && (
+                  </span>
+                </button>
+                {isTripPlanner ? (
+                  <span className="rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-semibold text-primary">
+                    Planner
+                  </span>
+                ) : m.role === "admin" ? (
+                  onTrip && <span className="text-xs text-muted-foreground">Admin · can edit</span>
+                ) : (
+                  onTrip &&
+                  m.email &&
+                  (manage ? (
+                    <div className="flex items-center gap-3">
+                      {m.userId && (
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          className="h-8 px-2 text-xs text-muted-foreground"
+                          disabled={busy === m.id}
+                          onClick={() => {
+                            if (window.confirm(`Make ${m.name} the planner? They’ll decide who can edit this trip.`))
+                              void run(m.id, () => setPlanner(m.id));
+                          }}
+                        >
+                          Make planner
+                        </Button>
+                      )}
+                      <label className="flex items-center gap-2 text-sm text-muted-foreground">
+                        {onTrip.canEdit ? "Can edit" : "View only"}
+                        <Switch
+                          checked={onTrip.canEdit}
+                          disabled={busy === m.id}
+                          onCheckedChange={(v) => run(m.id, () => setPerson(m.id, true, v))}
+                        />
+                      </label>
+                    </div>
+                  ) : (
+                    <span className="text-xs text-muted-foreground">{onTrip.canEdit ? "Can edit" : "View only"}</span>
+                  ))
+                )}
+              </li>
+            );
+          })}
+          {manage && members.length <= 1 && (
             <li className="px-4 py-6 text-center text-sm text-muted-foreground">
-              No one to add yet — add people on the{" "}
-              <Link to="/users" className="font-medium text-primary underline underline-offset-4">
-                People page
-              </Link>
-              .
+              No one to add yet. {isAdmin ? (
+                <>
+                  Add people on the{" "}
+                  <Link to="/users" className="font-medium text-primary underline underline-offset-4">
+                    People page
+                  </Link>
+                  .
+                </>
+              ) : (
+                "Ask the admin to add them on the People page."
+              )}
             </li>
           )}
         </ul>
