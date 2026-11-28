@@ -14,6 +14,7 @@ type TripRow = {
   cover_emoji: string | null;
   activities: unknown;
   planner_id?: string | null;
+  parent_trip_id?: string | null;
   trip_members?: {
     member_id: string;
     can_edit: boolean;
@@ -22,7 +23,7 @@ type TripRow = {
 };
 
 const TRIP_SELECT =
-  "id,title,destination,start_date,end_date,cover_emoji,activities,planner_id," +
+  "id,title,destination,start_date,end_date,cover_emoji,activities,planner_id,parent_trip_id," +
   "trip_members(member_id,can_edit,member:members(id,name,user_id))";
 
 export function rowToTrip(row: TripRow): Trip {
@@ -45,6 +46,7 @@ export function rowToTrip(row: TripRow): Trip {
     activities: activities.map((a) => ({ ...normalizeActivity(a), id: a.id ?? uid() })),
     people,
     plannerId: row.planner_id ?? null,
+    parentTripId: row.parent_trip_id ?? null,
   };
 }
 
@@ -56,6 +58,7 @@ function tripToRow(trip: Trip) {
     end_date: trip.endDate || null,
     cover_emoji: trip.coverEmoji ?? "🌍",
     activities: trip.activities ?? [],
+    parent_trip_id: trip.parentTripId ?? null,
   };
 }
 
@@ -138,6 +141,7 @@ export function useTrips() {
           end_date: partial?.endDate || null,
           cover_emoji: partial?.coverEmoji ?? "🌍",
           activities: partial?.activities ?? [],
+          parent_trip_id: partial?.parentTripId ?? null,
         })
         .select(TRIP_SELECT)
         .single();
