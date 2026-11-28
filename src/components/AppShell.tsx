@@ -9,10 +9,9 @@ import { useIsAdmin } from "@/lib/use-members";
 
 function usePendingCount() {
   const { user } = useAuth();
-  const { isAdmin } = useIsAdmin();
   return useQuery({
     queryKey: ["pending-count", user?.id ?? null],
-    enabled: !!user && isAdmin,
+    enabled: !!user,
     queryFn: async () => {
       const { count, error } = await supabase
         .from("parsed_bookings")
@@ -36,12 +35,9 @@ export function AppShell({ children, wide }: { children: ReactNode; wide?: boole
   const items: NavItem[] = [
     { to: "/", label: "Trips", icon: Luggage },
     { to: "/today", label: "Today", icon: CalendarCheck },
-    ...(isAdmin
-      ? ([
-          { to: "/users", label: "People", icon: Users },
-          { to: "/inbox", label: "Inbox", icon: Inbox, badge: pending },
-        ] as NavItem[])
-      : []),
+    { to: "/inbox", label: "Inbox", icon: Inbox, badge: pending },
+    // The People list is the one admin-only page.
+    ...(isAdmin ? ([{ to: "/users", label: "People", icon: Users }] as NavItem[]) : []),
   ];
   const active = (to: string) => (to === "/" ? path === "/" || path.startsWith("/trip") : path.startsWith(to));
 
