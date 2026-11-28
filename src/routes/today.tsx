@@ -13,6 +13,7 @@ import {
   daysBetween,
   formatDayLabel,
   formatShortDate,
+  isStay,
   sortActivities,
   todayIso,
   tripPlace,
@@ -32,11 +33,11 @@ function nowHHMM(d = new Date()) {
   return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
 }
 
-/** Bookings that matter on a given day: things scheduled that day + hotels you're staying at that night. */
+/** Bookings that matter on a given day: things scheduled that day + the hotel or ship you're staying on that night. */
 function plansForDay(trip: Trip, dayIndex: number, iso: string): Activity[] {
   const scheduled = trip.activities.filter((a) => a.dayIndex === dayIndex);
   const stays = trip.activities.filter(
-    (a) => a.type === "hotel" && a.dayIndex !== dayIndex && a.checkIn && a.checkOut && a.checkIn < iso && iso < a.checkOut,
+    (a) => isStay(a.type) && a.dayIndex !== dayIndex && a.checkIn && a.checkOut && a.checkIn < iso && iso < a.checkOut,
   );
   return [...sortActivities(scheduled), ...stays];
 }
