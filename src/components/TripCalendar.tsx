@@ -3,7 +3,7 @@
 // soft block from its start to its end time. "Full screen" (in Comfortable spacing)
 // fits every day across the screen so nothing scrolls sideways.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { Maximize2, Minimize2 } from "lucide-react";
+import { Check, Lightbulb, Maximize2, Minimize2 } from "lucide-react";
 import type { Activity, ActivityType, Trip } from "@/lib/trips";
 import {
   ACTIVITY_META,
@@ -11,7 +11,9 @@ import {
   daysBetween,
   durationToMinutes,
   formatShortDate,
+  formatNumericDate,
   formatTime,
+  formatWeekdayShort,
   hotelNights,
   isStay,
   normalizeType,
@@ -32,12 +34,12 @@ const SIZES: Record<Density, { col: number; hour: number }> = {
 };
 
 /** Soft tinted background for a type (stronger in dark mode via --cal-tint). */
-const tint = (t: ActivityType, mix = "var(--cal-tint)") => `color-mix(in oklch, var(--${t}) ${mix}, var(--card))`;
-const ink = (t: ActivityType) => `color-mix(in oklch, var(--${t}) 72%, var(--foreground))`;
-const dashed = (t: ActivityType): CSSProperties => ({
-  outline: `1.5px dashed color-mix(in oklch, var(--${t}) 55%, transparent)`,
-  outlineOffset: "-1.5px",
-});
+// Blocks are styled by booking status, not by type: confirmed is a soft solid fill,
+// planning is a dashed outline. The type shows as a small dark icon tile.
+const statusStyle = (confirmed: boolean | undefined): CSSProperties =>
+  confirmed
+    ? { background: "var(--confirmed)", border: "1px solid var(--confirmed-border)" }
+    : { background: "var(--card)", border: "1px dashed var(--planning-border)" };
 
 type Placed = { a: Activity; type: ActivityType; start: number; end: number; lane: number; port?: boolean };
 
@@ -243,7 +245,7 @@ export function TripCalendar({ trip, onSelect }: { trip: Trip; onSelect?: (a: Ac
     gridTemplateColumns: `${GUTTER}px repeat(${days.length}, minmax(${colw}px, 1fr))`,
     minWidth: GUTTER + days.length * colw,
   };
-  const laneLabel = "sticky left-0 z-10 flex items-center justify-end bg-card pr-2 text-[9.5px] font-semibold uppercase tracking-[0.06em] text-muted-foreground";
+  const laneLabel = "sticky left-0 z-10 flex items-center justify-end bg-card pr-2 text-[11px] text-muted-foreground";
 
   const toggleType = (t: ActivityType) =>
     setHidden((h) => {
@@ -254,7 +256,7 @@ export function TripCalendar({ trip, onSelect }: { trip: Trip; onSelect?: (a: Ac
     });
 
   const legend = (
-    <div className="flex flex-wrap gap-1.5">
+    <div className="flex flex-wrap items-center gap-1.5">
       {BOOKING_TYPES.map((t) => {
         const Icon = BOOKING_ICONS[t];
         const off = hidden.has(t);
@@ -265,15 +267,24 @@ export function TripCalendar({ trip, onSelect }: { trip: Trip; onSelect?: (a: Ac
             aria-pressed={!off}
             onClick={() => toggleType(t)}
             title={off ? `Show ${ACTIVITY_META[t].plural.toLowerCase()}` : `Hide ${ACTIVITY_META[t].plural.toLowerCase()}`}
-            className={`inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-xs font-medium transition-opacity ${off ? "opacity-40" : ""}`}
-            style={{ background: tint(t), color: ink(t) }}
+            className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-[13px] transition-colors ${
+              off ? "border-dashed border-input text-muted-foreground line-through" : "border-input bg-card text-foreground hover:bg-secondary"
+            }`}
           >
             <Icon className="h-3.5 w-3.5" /> {ACTIVITY_META[t].plural}
           </button>
         );
       })}
-      <span className="inline-flex h-7 items-center rounded-full border-[1.5px] border-dashed border-muted-foreground/40 bg-card px-2.5 text-xs font-medium text-muted-foreground">
-        Dashed = planning
+      <span className="ml-2 flex items-center gap-3 text-xs text-accent">
+        <span className="flex items-center gap-1.5">
+          <span className="h-2.5 w-3.5 rounded-[3px]" style={statusStyle(true)} aria-hidden /> Confirmed
+        </span>
+        <span className="flex items-center gap-1.5">
+          <span className="h-2.5 w-3.5 rounded-[3px]" style={statusStyle(false)} aria-hidden /> Planning
+        </span>
+        <span className="flex items-center gap-1">
+          <Lightbulb className="h-3.5 w-3.5" fill="currentColor" aria-hidden /> Idea
+        </span>
       </span>
     </div>
   );
@@ -283,7 +294,7 @@ export function TripCalendar({ trip, onSelect }: { trip: Trip; onSelect?: (a: Ac
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
         {legend}
         <div className="flex flex-wrap gap-2">
-          <div className="inline-flex rounded-[10px] bg-muted p-[3px] text-xs font-medium" role="group" aria-label="Spacing">
+          <div className="inline-flex rounded-[10px] border p-[3px] text-[13px]" role="group" aria-label="Spacing">
             {(
               [
                 ["compact", "Compact"],
@@ -295,8 +306,8 @@ export function TripCalendar({ trip, onSelect }: { trip: Trip; onSelect?: (a: Ac
                 type="button"
                 aria-pressed={density === d}
                 onClick={() => setDensity(d)}
-                className={`rounded-lg px-3 py-1.5 transition-colors ${
-                  density === d ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
+                className={`h-8 rounded-lg px-3 transition-colors ${
+                  density === d ? "bg-primary font-medium text-primary-foreground" : "text-accent hover:text-foreground"
                 }`}
               >
                 {label}
@@ -308,7 +319,7 @@ export function TripCalendar({ trip, onSelect }: { trip: Trip; onSelect?: (a: Ac
               type="button"
               onClick={enterFull}
               title="See every day at once"
-              className="inline-flex h-[34px] items-center gap-1.5 rounded-[10px] bg-primary px-3 text-xs font-medium text-primary-foreground"
+              className="inline-flex h-[40px] items-center gap-1.5 rounded-[10px] border border-input bg-card px-3 text-[13px] font-medium transition-colors hover:bg-secondary"
             >
               <Maximize2 className="h-3.5 w-3.5" /> Full screen
             </button>
@@ -321,13 +332,13 @@ export function TripCalendar({ trip, onSelect }: { trip: Trip; onSelect?: (a: Ac
         className={
           full
             ? "fixed inset-0 z-50 flex flex-col bg-card"
-            : "overflow-hidden rounded-[18px] bg-card shadow-[0_1px_2px_rgb(0_0_0/0.04),0_8px_30px_-12px_rgb(20_40_80/0.18)]"
+            : "overflow-hidden rounded-2xl border bg-card"
         }
       >
         {full && (
           <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b px-4 py-3">
             <div>
-              <h2 className="font-serif text-lg font-medium leading-tight">{trip.title}</h2>
+              <h2 className="font-serif text-2xl leading-tight">{trip.title}</h2>
               <p className="text-xs text-muted-foreground">
                 {formatShortDate(trip.startDate)} – {formatShortDate(trip.endDate)} · {days.length} days
               </p>
@@ -355,19 +366,14 @@ export function TripCalendar({ trip, onSelect }: { trip: Trip; onSelect?: (a: Ac
             {days.map((d, i) => {
               const isToday = now?.iso === todayIso(d);
               return (
-                <div key={i} className={`sticky top-0 z-20 snap-start bg-card px-1 text-center ${full ? "pb-1.5 pt-2" : "pb-2.5 pt-3.5"}`}>
-                  <div className="text-[11px] font-semibold uppercase tracking-[0.08em] text-muted-foreground">
-                    {d.toLocaleDateString(undefined, { weekday: "short" })}
+                <div key={i} className={`sticky top-0 z-20 snap-start border-l bg-card px-2 ${full ? "pb-1.5 pt-2" : "pb-2.5 pt-3"}`}>
+                  <div className="flex items-center gap-1.5">
+                    <span className={`text-[15px] font-medium leading-tight ${isToday ? "rounded-md bg-primary px-1.5 text-primary-foreground" : ""}`}>
+                      Day {i + 1}
+                    </span>
                   </div>
-                  <div
-                    className={`mx-auto mt-1 grid place-items-center rounded-full font-serif font-medium leading-none ${
-                      full ? "h-8 w-8 text-[19px]" : "h-[38px] w-[38px] text-[22px]"
-                    } ${isToday ? "bg-primary text-primary-foreground" : ""}`}
-                  >
-                    {d.getDate()}
-                  </div>
-                  <div className="mt-0.5 text-[11px] text-muted-foreground">
-                    {d.toLocaleDateString(undefined, { month: "short" })} · Day {i + 1}
+                  <div className="mt-0.5 whitespace-nowrap text-xs tabular-nums text-accent">
+                    {formatWeekdayShort(d)} {formatNumericDate(d)}
                   </div>
                 </div>
               );
@@ -388,22 +394,21 @@ export function TripCalendar({ trip, onSelect }: { trip: Trip; onSelect?: (a: Ac
                     disabled={!h}
                     onClick={() => h && select(h)}
                     title={h ? `${h.title} · ${s.nights} night${s.nights > 1 ? "s" : ""} · ${h.confirmed ? "Confirmed" : "Planning"}` : "In the air"}
-                    className="mx-1 flex h-[30px] min-w-0 items-center gap-1.5 overflow-hidden whitespace-nowrap rounded-[9px] px-2.5 text-left text-xs font-semibold"
+                    className={`mx-1 flex h-[28px] min-w-0 items-center gap-1.5 overflow-hidden whitespace-nowrap rounded-lg px-2.5 text-left text-xs font-medium ${
+                      h && h.confirmed ? "bg-primary text-primary-foreground" : "text-foreground"
+                    }`}
                     style={{
                       gridColumn: `${s.from + 1} / span ${s.nights}`,
-                      color: ink(t),
-                      ...(h && h.confirmed ? { background: tint(t) } : { background: "var(--card)", ...dashed(t) }),
-                      ...(h ? {} : { fontWeight: 500 }),
+                      ...(h && h.confirmed ? {} : h ? statusStyle(false) : { background: "var(--secondary)" }),
                     }}
                   >
                     <Icon className="h-3.5 w-3.5 shrink-0" />
                     <span className="truncate">
                       {h ? h.title : "In the air"}
                       {h && (
-                        <span className="font-medium opacity-70">
-                          {" "}
-                          · {s.nights} night{s.nights > 1 ? "s" : ""}
-                          {h.confirmed ? "" : " · planning"}
+                        <span className="font-normal opacity-75">
+                          , {s.nights} night{s.nights > 1 ? "s" : ""}
+                          {h.confirmed ? "" : ", planning"}
                         </span>
                       )}
                     </span>
@@ -427,14 +432,15 @@ export function TripCalendar({ trip, onSelect }: { trip: Trip; onSelect?: (a: Ac
                             key={a.id}
                             type="button"
                             onClick={() => select(a)}
-                            title={`${a.title} · ${a.confirmed ? "Confirmed" : "Planning"}`}
-                            className="flex h-[26px] w-full min-w-0 items-center gap-1.5 rounded-lg px-2 text-left text-xs font-medium"
-                            style={{
-                              color: ink(t),
-                              ...(a.confirmed ? { background: tint(t) } : { background: "var(--card)", ...dashed(t) }),
-                            }}
+                            title={`${a.title}, ${a.confirmed ? "confirmed" : a.idea ? "idea" : "planning"}`}
+                            className="flex h-[26px] w-full min-w-0 items-center gap-1.5 rounded-lg px-2 text-left text-xs text-foreground"
+                            style={statusStyle(a.confirmed)}
                           >
-                            <Icon className="h-[13px] w-[13px] shrink-0" />
+                            {!a.confirmed && a.idea ? (
+                              <Lightbulb className="h-[13px] w-[13px] shrink-0" fill="currentColor" aria-label="Idea" />
+                            ) : (
+                              <Icon className="h-[13px] w-[13px] shrink-0" />
+                            )}
                             <span className="truncate">{a.title}</span>
                           </button>
                         );
@@ -461,16 +467,15 @@ export function TripCalendar({ trip, onSelect }: { trip: Trip; onSelect?: (a: Ac
 
             {/* Day columns */}
             {days.map((d, i) => {
-              const weekend = d.getDay() === 0 || d.getDay() === 6;
               const isToday = now?.iso === todayIso(d);
               return (
                 <div
                   key={i}
                   ref={i === 0 ? firstColRef : undefined}
-                  className={`relative border-l ${weekend ? "bg-muted/45" : ""}`}
+                  className="relative border-l"
                 >
                   {hours.map((h, j) => (
-                    <div key={h} className={j ? "border-t border-border/70" : ""} style={{ height: hourPx }} />
+                    <div key={h} className={j ? "border-t border-secondary" : ""} style={{ height: hourPx }} />
                   ))}
 
                   {perDay[i]!.map((p) => {
@@ -490,8 +495,8 @@ export function TripCalendar({ trip, onSelect }: { trip: Trip; onSelect?: (a: Ac
                         key={p.a.id}
                         type="button"
                         onClick={() => select(p.a)}
-                        title={`${time} · ${p.a.title} · ${p.a.confirmed ? "Confirmed" : "Planning"}`}
-                        className={`absolute flex flex-col justify-start overflow-hidden rounded-[10px] pl-[11px] pr-2 text-left text-foreground transition-[transform,box-shadow] hover:-translate-y-px hover:shadow-md ${
+                        title={`${time}, ${p.a.title}, ${p.a.confirmed ? "confirmed" : p.a.idea ? "idea" : "planning"}`}
+                        className={`absolute flex flex-col justify-start overflow-hidden rounded-lg px-1.5 text-left text-foreground transition-[transform,box-shadow] hover:-translate-y-px hover:shadow-md ${
                           small ? "py-[3px]" : "py-1.5"
                         }`}
                         style={{
@@ -500,25 +505,27 @@ export function TripCalendar({ trip, onSelect }: { trip: Trip; onSelect?: (a: Ac
                           left: 4 + p.lane * 22,
                           right: 4,
                           zIndex: 2 + p.lane,
-                          background: p.a.confirmed ? tint(p.type) : tint(p.type, "5%"),
-                          ...(p.a.confirmed ? {} : dashed(p.type)),
+                          ...statusStyle(p.a.confirmed),
                           ...(p.lane ? { boxShadow: "0 0 0 2px var(--card)" } : {}),
                         }}
                       >
-                        <span
-                          aria-hidden
-                          className="absolute bottom-[5px] left-[3px] top-[5px] w-[3px] rounded-[3px]"
-                          style={{ background: `var(--${p.type})`, opacity: p.a.confirmed ? 1 : 0.45 }}
-                        />
-                        <span className={`flex min-w-0 items-center gap-1 font-semibold leading-tight ${small ? "text-[11.5px]" : "text-[12.5px]"}`}>
-                          <Icon className="h-[13px] w-[13px] shrink-0" style={{ color: ink(p.type) }} />
-                          <span className="truncate">{p.a.title}</span>
+                        <span className="flex min-w-0 items-center gap-1.5">
+                          <span className={`flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-[5px] ${ACTIVITY_META[p.type].bg} ${ACTIVITY_META[p.type].fg}`}>
+                            <Icon className="h-[11px] w-[11px]" />
+                          </span>
+                          {small ? (
+                            <span className="truncate text-[11.5px] font-medium leading-tight">{p.a.title}</span>
+                          ) : (
+                            <span className="truncate text-[11px] tabular-nums text-accent">{formatTime(p.a.startTime)}</span>
+                          )}
+                          {p.a.confirmed ? (
+                            <Check className="ml-auto h-3 w-3 shrink-0" strokeWidth={3} aria-label="Confirmed" />
+                          ) : p.a.idea ? (
+                            <Lightbulb className="ml-auto h-3 w-3 shrink-0" fill="currentColor" aria-label="Idea" />
+                          ) : null}
                         </span>
-                        {!small && <span className="mt-0.5 truncate text-[11.5px] tabular-nums text-muted-foreground">{time}</span>}
-                        {height > 70 && sub && <span className="truncate text-[11.5px] text-muted-foreground">{sub}</span>}
-                        {!p.a.confirmed && height > 92 && (
-                          <span className="mt-1 text-[10px] font-semibold uppercase tracking-[0.04em] text-muted-foreground">Planning</span>
-                        )}
+                        {!small && <span className="mt-1 line-clamp-2 text-[12px] font-medium leading-tight">{p.a.title}</span>}
+                        {height > 70 && sub && <span className="mt-0.5 truncate text-[11px] text-muted-foreground">{sub}</span>}
                       </button>
                     );
                   })}
@@ -537,7 +544,7 @@ export function TripCalendar({ trip, onSelect }: { trip: Trip; onSelect?: (a: Ac
 
       {!full && (
         <p className="mt-2 text-xs text-muted-foreground">
-          Tap an entry to open it in the itinerary. Dashed = still planning.
+          Tap an entry to open it in the itinerary.
           {density === "comfy" ? " Use Full screen to see every day at once." : ""}
         </p>
       )}

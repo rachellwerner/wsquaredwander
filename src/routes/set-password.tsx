@@ -7,6 +7,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
 import { canonicalUrl } from "@/lib/site";
+import { Wordmark } from "@/components/Wordmark";
 
 export const Route = createFileRoute("/set-password")({
   ssr: false,
@@ -105,7 +106,7 @@ function SetPasswordPage() {
           <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary text-primary-foreground">
             <Compass className="h-5 w-5" />
           </span>
-          <span className="font-serif text-xl font-semibold tracking-tight">W²ander</span>
+          <Wordmark className="text-2xl" />
         </Link>
 
         {state === "checking" && (

@@ -62,7 +62,7 @@ export function WhoChips({
                 type="button"
                 onClick={() => toggle(p.memberId)}
                 aria-pressed={on}
-                className={`inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3 py-1.5 text-sm transition-colors ${
+                className={`inline-flex min-h-9 items-center gap-1.5 rounded-md border px-3 py-1.5 text-sm transition-colors ${
                   on
                     ? "border-primary bg-primary text-primary-foreground"
                     : "border-border bg-secondary/50 text-foreground/80 hover:bg-secondary"
@@ -90,14 +90,14 @@ export function WhoBadges({ who, people }: { who?: string[]; people: TripPerson[
   return (
     <div className="mt-2 flex flex-wrap gap-1.5">
       {everyone ? (
-        <span className="inline-flex items-center rounded-full bg-secondary px-2 py-0.5 text-[11px] font-medium text-foreground/80">
+        <span className="inline-flex items-center rounded-md bg-secondary px-2 py-0.5 text-[11px] font-medium text-foreground/80">
           Everyone
         </span>
       ) : (
         names.map((name) => (
           <span
             key={name}
-            className="inline-flex items-center rounded-full bg-secondary px-2 py-0.5 text-[11px] font-medium text-foreground/80"
+            className="inline-flex items-center rounded-md bg-secondary px-2 py-0.5 text-[11px] font-medium text-foreground/80"
           >
             {firstName(name)}
           </span>

@@ -213,12 +213,12 @@ function TodayForTrip({ tripId, today, now }: { tripId: string; today: string; n
                   }`}
                 />
                 {isNext && (
-                  <div className="mb-1 inline-flex items-center gap-1 text-xs font-semibold uppercase tracking-wider text-primary">
+                  <div className="mb-1 inline-flex items-center gap-1 text-[13px] font-medium text-primary">
                     <CalendarClock className="h-3.5 w-3.5" /> Up next
                   </div>
                 )}
                 {a.dayIndex !== dayIndex && (
-                  <div className="mb-1 text-xs font-medium uppercase tracking-wider text-muted-foreground">Staying tonight</div>
+                  <div className="mb-1 text-[13px] text-muted-foreground">Staying tonight</div>
                 )}
                 <ActivityCard activity={a} people={trip.people} readOnly />
               </li>

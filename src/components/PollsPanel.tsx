@@ -163,7 +163,7 @@ function PollCard({
     <section className={`rounded-2xl border bg-card p-4 shadow-sm sm:p-5 ${isOpen ? "" : "opacity-80"}`}>
       <div className="mb-4 flex items-start justify-between gap-3">
         <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2 text-xs font-medium uppercase tracking-[0.14em] text-accent">
+          <div className="flex flex-wrap items-center gap-2 text-xs font-medium text-accent">
             {isOpen ? "Voting open" : "Decided"}
             {dayLabel && <span className="normal-case tracking-normal text-muted-foreground">· {dayLabel}</span>}
           </div>

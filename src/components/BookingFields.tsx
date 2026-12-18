@@ -1,7 +1,7 @@
 // The fields for one itinerary entry, split into the always-visible summary
 // and the optional details. Used by the inline card editor and the vote-option dialog.
 import type { ReactNode } from "react";
-import { Check, Plus, X } from "lucide-react";
+import { Check, Lightbulb, Plus, X } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -142,7 +142,7 @@ export function ConfirmedToggle({
     </>
   );
   if (!onChange) {
-    return <span className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border font-medium ${pill} ${look}`}>{inner}</span>;
+    return <span className={`inline-flex shrink-0 items-center gap-1.5 rounded-md border font-medium ${pill} ${look}`}>{inner}</span>;
   }
   return (
     <button
@@ -155,9 +155,77 @@ export function ConfirmedToggle({
         e.stopPropagation();
         onChange(!checked);
       }}
-      className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border font-medium transition-colors hover:border-primary/60 ${pill} ${look}`}
+      className={`inline-flex shrink-0 items-center gap-1.5 rounded-md border font-medium transition-colors hover:border-primary/60 ${pill} ${look}`}
     >
       {inner}
+    </button>
+  );
+}
+
+/**
+ * The compact status mark on itinerary rows: a checkbox only. Checked = booked,
+ * empty (dashed) = still planning. The full words live in the filters.
+ */
+export function ConfirmedBox({ checked, onChange }: { checked: boolean; onChange?: (next: boolean) => void }) {
+  const look = checked
+    ? "border-primary bg-primary text-primary-foreground"
+    : "border-dashed border-planning-border bg-transparent text-foreground";
+  const label = checked ? "Confirmed" : "Planning, not booked yet";
+  if (!onChange) {
+    return (
+      <span
+        role="img"
+        aria-label={label}
+        title={label}
+        className={`flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-[7px] border-[1.5px] ${look}`}
+      >
+        {checked && <Check className="h-4 w-4" strokeWidth={3} />}
+      </span>
+    );
+  }
+  return (
+    <button
+      type="button"
+      role="checkbox"
+      aria-checked={checked}
+      aria-label="Confirmed (booked)"
+      title={checked ? "Confirmed. Click to mark as still planning" : "Planning. Click when it's booked"}
+      onClick={(e) => {
+        e.stopPropagation();
+        onChange(!checked);
+      }}
+      className={`flex h-[26px] w-[26px] shrink-0 items-center justify-center rounded-[7px] border-[1.5px] transition-colors hover:border-primary ${look}`}
+    >
+      {checked && <Check className="h-4 w-4" strokeWidth={3} />}
+    </button>
+  );
+}
+
+/** Lightbulb on a planning entry: on = just an idea, decided on the day. */
+export function IdeaToggle({ on, onChange }: { on: boolean; onChange?: (next: boolean) => void }) {
+  const look = on ? "bg-primary text-primary-foreground" : "text-planning-border hover:text-foreground";
+  const icon = <Lightbulb className="h-[18px] w-[18px]" fill={on ? "currentColor" : "none"} strokeWidth={1.8} />;
+  if (!onChange) {
+    if (!on) return <span className="h-[34px] w-[34px] shrink-0" aria-hidden />;
+    return (
+      <span role="img" aria-label="Idea" title="Just an idea" className={`flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-lg ${look}`}>
+        {icon}
+      </span>
+    );
+  }
+  return (
+    <button
+      type="button"
+      aria-pressed={on}
+      aria-label="Just an idea"
+      title={on ? "Just an idea. Click to make it a plan" : "Mark as just an idea, decided on the day"}
+      onClick={(e) => {
+        e.stopPropagation();
+        onChange(!on);
+      }}
+      className={`flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-lg transition-colors ${look}`}
+    >
+      {icon}
     </button>
   );
 }
@@ -259,7 +327,7 @@ export function TypePicker({ value, onChange }: { value: ActivityType; onChange:
             role="radio"
             aria-checked={on}
             onClick={() => onChange(t)}
-            className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition-colors ${
+            className={`inline-flex h-8 items-center gap-1.5 rounded-md border px-3 text-xs font-medium transition-colors ${
               on ? `${ACTIVITY_META[t].bg} ${ACTIVITY_META[t].fg} border-transparent` : "bg-card text-muted-foreground hover:bg-secondary"
             }`}
           >
@@ -278,7 +346,29 @@ export function BookingSummaryFields({ draft, set, autoFocus }: { draft: Booking
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <TypePicker value={draft.type} onChange={(t) => set("type", t)} />
-        <ConfirmedToggle checked={!!draft.confirmed} onChange={(v) => set("confirmed", v)} />
+        <div className="flex items-center gap-2">
+          {!draft.confirmed && (
+            <button
+              type="button"
+              aria-pressed={!!draft.idea}
+              onClick={() => set("idea", !draft.idea)}
+              title="Something to decide on the day, no booking needed"
+              className={`inline-flex h-8 items-center gap-1.5 rounded-md border px-3 text-xs font-medium transition-colors ${
+                draft.idea ? "border-primary bg-primary text-primary-foreground" : "border-dashed border-planning-border text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              <Lightbulb className="h-3.5 w-3.5" fill={draft.idea ? "currentColor" : "none"} />
+              Just an idea
+            </button>
+          )}
+          <ConfirmedToggle
+            checked={!!draft.confirmed}
+            onChange={(v) => {
+              set("confirmed", v);
+              if (v) set("idea", undefined);
+            }}
+          />
+        </div>
       </div>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-6">
         <Field label="Title" className="col-span-2 sm:col-span-4">

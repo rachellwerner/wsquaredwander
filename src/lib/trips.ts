@@ -78,6 +78,7 @@ export type Activity = {
   cost?: string;
   who?: string[]; // member ids of the people on this booking
   confirmed?: boolean; // booked (true) vs. still planning
+  idea?: boolean; // still planning and just an idea: decide on the day, no booking needed
   // map pin (filled in automatically from address/location)
   lat?: number;
   lng?: number;
@@ -236,6 +237,18 @@ export function formatDayLabel(d: Date) {
     month: "short",
     day: "numeric",
   });
+}
+
+/** "04/09/27": the compact date used in day headers. */
+export function formatNumericDate(d: Date) {
+  const mm = String(d.getMonth() + 1).padStart(2, "0");
+  const dd = String(d.getDate()).padStart(2, "0");
+  return `${mm}/${dd}/${String(d.getFullYear()).slice(-2)}`;
+}
+
+/** "Fri" */
+export function formatWeekdayShort(d: Date) {
+  return d.toLocaleDateString(undefined, { weekday: "short" });
 }
 
 export function formatShortDate(iso: string) {
