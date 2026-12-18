@@ -120,7 +120,7 @@ export function NewTripDialog({
                       type="button"
                       aria-pressed={on}
                       onClick={() => toggle(p.memberId)}
-                      className={`inline-flex h-8 items-center gap-1.5 rounded-full border pl-1 pr-3 text-xs font-medium transition-colors ${
+                      className={`inline-flex h-8 items-center gap-1.5 rounded-md border pl-1 pr-3 text-xs font-medium transition-colors ${
                         on ? "border-primary/40 bg-primary/10 text-foreground" : "bg-card text-muted-foreground hover:bg-secondary"
                       }`}
                     >

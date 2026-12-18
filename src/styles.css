@@ -57,108 +57,125 @@
   --color-meal-foreground: var(--meal-foreground);
   --color-activity: var(--activity);
   --color-activity-foreground: var(--activity-foreground);
-  --font-serif: "Fraunces", ui-serif, Georgia, serif;
-  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --color-confirmed: var(--confirmed);
+  --color-confirmed-border: var(--confirmed-border);
+  --color-planning-border: var(--planning-border);
+  --color-header-band: var(--header-band);
+  --font-serif: "Italiana", ui-serif, Georgia, serif;
+  --font-sans: "Hanken Grotesk", ui-sans-serif, system-ui, sans-serif;
 }
 
 :root {
-  --radius: 0.75rem;
-  /* Cool blue & gray palette */
-  --background: oklch(0.985 0.006 250);
-  --foreground: oklch(0.24 0.025 255);
-  --card: oklch(1 0.002 250);
-  --card-foreground: oklch(0.24 0.025 255);
-  --popover: oklch(1 0.002 250);
-  --popover-foreground: oklch(0.24 0.025 255);
-  --primary: oklch(0.46 0.13 250);
-  --primary-foreground: oklch(0.985 0.006 250);
-  --secondary: oklch(0.94 0.012 250);
-  --secondary-foreground: oklch(0.32 0.03 255);
-  --muted: oklch(0.945 0.008 250);
-  --muted-foreground: oklch(0.52 0.02 255);
-  --accent: oklch(0.60 0.11 235);
-  --accent-foreground: oklch(0.985 0.006 250);
-  --destructive: oklch(0.55 0.18 25);
-  --destructive-foreground: oklch(0.985 0.006 250);
-  --border: oklch(0.89 0.01 250);
-  --input: oklch(0.91 0.01 250);
-  --ring: oklch(0.46 0.13 250);
-  /* Booking type tokens */
-  --airfare: oklch(0.50 0.14 255);
-  --airfare-foreground: oklch(0.985 0.006 250);
-  --hotel: oklch(0.44 0.06 235);
-  --hotel-foreground: oklch(0.985 0.006 250);
-  --cruise: oklch(0.47 0.1 200);
-  --cruise-foreground: oklch(0.985 0.006 250);
-  --transportation: oklch(0.58 0.09 225);
-  --transportation-foreground: oklch(0.985 0.006 250);
-  --meal: oklch(0.55 0.09 185);
+  /* Spruce water: cool mineral surfaces, deep spruce ink. */
+  --radius: 0.625rem;
+  --background: #ebf0ef;
+  --foreground: #173a40;
+  --card: #f5f8f7;
+  --card-foreground: #173a40;
+  --popover: #f5f8f7;
+  --popover-foreground: #173a40;
+  --primary: #173a40;
+  --primary-foreground: #ebf0ef;
+  --secondary: #e1eae8;
+  --secondary-foreground: #173a40;
+  --muted: #e1eae8;
+  --muted-foreground: #4a6f72;
+  --accent: #2e5e63;
+  --accent-foreground: #ebf0ef;
+  --destructive: oklch(0.52 0.17 25);
+  --destructive-foreground: #f5f8f7;
+  --border: #cfdddb;
+  --input: #c4d6d4;
+  --ring: #2e5e63;
+  /* Status */
+  --confirmed: #d3e5e1;
+  --confirmed-border: #9db9b7;
+  --planning-border: #6f9294;
+  --header-band: #e1eae8;
+  --ridge-1: #d6e3e1;
+  --ridge-2: #cbdcd9;
+  /* Booking types share one tone: dark spruce tiles with light symbols. */
+  --airfare: #173a40;
+  --airfare-foreground: #ebf0ef;
+  --hotel: #173a40;
+  --hotel-foreground: #ebf0ef;
+  --cruise: #173a40;
+  --cruise-foreground: #ebf0ef;
+  --transportation: #173a40;
+  --transportation-foreground: #ebf0ef;
+  --meal: #173a40;
+  --meal-foreground: #ebf0ef;
+  --activity: #173a40;
+  --activity-foreground: #ebf0ef;
   --cal-tint: 13%;
-  --now: oklch(0.62 0.2 25);
-  --meal-foreground: oklch(0.985 0.006 250);
-  --activity: oklch(0.52 0.03 255);
-  --activity-foreground: oklch(0.985 0.006 250);
-  --chart-1: oklch(0.646 0.222 41.116);
-  --chart-2: oklch(0.6 0.118 184.704);
-  --chart-3: oklch(0.398 0.07 227.392);
-  --chart-4: oklch(0.828 0.189 84.429);
-  --chart-5: oklch(0.769 0.188 70.08);
-  --sidebar: oklch(0.96 0.008 250);
-  --sidebar-foreground: oklch(0.24 0.025 255);
-  --sidebar-primary: oklch(0.46 0.13 250);
-  --sidebar-primary-foreground: oklch(0.985 0.006 250);
-  --sidebar-accent: oklch(0.92 0.012 250);
-  --sidebar-accent-foreground: oklch(0.32 0.03 255);
-  --sidebar-border: oklch(0.89 0.01 250);
-  --sidebar-ring: oklch(0.46 0.13 250);
+  --now: oklch(0.58 0.19 25);
+  --chart-1: #173a40;
+  --chart-2: #2e5e63;
+  --chart-3: #4a6f72;
+  --chart-4: #86afac;
+  --chart-5: #c4d6d4;
+  --sidebar: #e1eae8;
+  --sidebar-foreground: #173a40;
+  --sidebar-primary: #173a40;
+  --sidebar-primary-foreground: #ebf0ef;
+  --sidebar-accent: #d6e3e1;
+  --sidebar-accent-foreground: #173a40;
+  --sidebar-border: #cfdddb;
+  --sidebar-ring: #2e5e63;
 }
 
 .dark {
-  --background: oklch(0.20 0.02 255);
-  --foreground: oklch(0.96 0.006 250);
-  --card: oklch(0.24 0.022 255);
-  --card-foreground: oklch(0.96 0.006 250);
-  --popover: oklch(0.24 0.022 255);
-  --popover-foreground: oklch(0.96 0.006 250);
-  --primary: oklch(0.70 0.12 250);
-  --primary-foreground: oklch(0.18 0.02 255);
-  --secondary: oklch(0.30 0.02 255);
-  --secondary-foreground: oklch(0.96 0.006 250);
-  --muted: oklch(0.28 0.018 255);
-  --muted-foreground: oklch(0.74 0.015 250);
-  --accent: oklch(0.72 0.10 235);
-  --accent-foreground: oklch(0.18 0.02 255);
+  --background: #0f2226;
+  --foreground: #e6eeec;
+  --card: #152c31;
+  --card-foreground: #e6eeec;
+  --popover: #152c31;
+  --popover-foreground: #e6eeec;
+  --primary: #c4d6d4;
+  --primary-foreground: #0f2226;
+  --secondary: #1d3a40;
+  --secondary-foreground: #e6eeec;
+  --muted: #1d3a40;
+  --muted-foreground: #9db9b7;
+  --accent: #86afac;
+  --accent-foreground: #0f2226;
   --destructive: oklch(0.64 0.19 25);
-  --destructive-foreground: oklch(0.96 0.006 250);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 14%);
-  --ring: oklch(0.70 0.12 250);
-  --airfare: oklch(0.72 0.13 255);
-  --airfare-foreground: oklch(0.18 0.02 255);
-  --hotel: oklch(0.66 0.08 235);
-  --hotel-foreground: oklch(0.18 0.02 255);
-  --cruise: oklch(0.74 0.1 200);
-  --cruise-foreground: oklch(0.18 0.02 255);
-  --transportation: oklch(0.76 0.09 225);
-  --transportation-foreground: oklch(0.18 0.02 255);
-  --meal: oklch(0.78 0.09 185);
+  --destructive-foreground: #e6eeec;
+  --border: rgb(255 255 255 / 10%);
+  --input: rgb(255 255 255 / 14%);
+  --ring: #86afac;
+  --confirmed: #24474d;
+  --confirmed-border: #4a6f72;
+  --planning-border: #86afac;
+  --header-band: #152c31;
+  --ridge-1: #1a3237;
+  --ridge-2: #1f383d;
+  --airfare: #c4d6d4;
+  --airfare-foreground: #0f2226;
+  --hotel: #c4d6d4;
+  --hotel-foreground: #0f2226;
+  --cruise: #c4d6d4;
+  --cruise-foreground: #0f2226;
+  --transportation: #c4d6d4;
+  --transportation-foreground: #0f2226;
+  --meal: #c4d6d4;
+  --meal-foreground: #0f2226;
+  --activity: #c4d6d4;
+  --activity-foreground: #0f2226;
   --cal-tint: 20%;
-  --meal-foreground: oklch(0.18 0.02 255);
-  --activity: oklch(0.78 0.02 255);
-  --activity-foreground: oklch(0.18 0.02 255);
-  --chart-1: oklch(0.488 0.243 264.376);
-  --chart-2: oklch(0.696 0.17 162.48);
-  --chart-3: oklch(0.769 0.188 70.08);
-  --chart-4: oklch(0.627 0.265 303.9);
-  --chart-5: oklch(0.645 0.246 16.439);
-  --sidebar: oklch(0.24 0.022 255);
-  --sidebar-foreground: oklch(0.96 0.006 250);
-  --sidebar-primary: oklch(0.70 0.12 250);
-  --sidebar-primary-foreground: oklch(0.18 0.02 255);
-  --sidebar-accent: oklch(0.30 0.02 255);
-  --sidebar-accent-foreground: oklch(0.96 0.006 250);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.70 0.12 250);
+  --chart-1: #c4d6d4;
+  --chart-2: #86afac;
+  --chart-3: #6f9294;
+  --chart-4: #4a6f72;
+  --chart-5: #2e5e63;
+  --sidebar: #152c31;
+  --sidebar-foreground: #e6eeec;
+  --sidebar-primary: #c4d6d4;
+  --sidebar-primary-foreground: #0f2226;
+  --sidebar-accent: #1d3a40;
+  --sidebar-accent-foreground: #e6eeec;
+  --sidebar-border: rgb(255 255 255 / 10%);
+  --sidebar-ring: #86afac;
 }
 
 @layer base {
@@ -173,16 +190,18 @@
     font-feature-settings: "ss01", "cv11";
   }
 
-  h1, h2, h3, .font-serif {
+  /* Italiana has one weight: keep it for display sizes and never fake-bold it. */
+  .font-serif {
     font-family: var(--font-serif);
-    letter-spacing: -0.02em;
+    font-weight: 400 !important;
+    font-synthesis: none;
+    letter-spacing: 0.01em;
   }
 }
 
 @layer utilities {
+  /* Kept as a no-op so older markup still works; the new look is flat. */
   .bg-paper {
-    background-image:
-      radial-gradient(at 20% 0%, oklch(0.88 0.05 250 / 0.45) 0px, transparent 50%),
-      radial-gradient(at 80% 100%, oklch(0.86 0.03 235 / 0.35) 0px, transparent 50%);
+    background-image: none;
   }
 }

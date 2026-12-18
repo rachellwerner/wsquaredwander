@@ -8,7 +8,9 @@ import { BOOKING_ICONS, PortIcon } from "@/components/booking-icons";
 import {
   BookingDetailFields,
   BookingSummaryFields,
+  ConfirmedBox,
   ConfirmedToggle,
+  IdeaToggle,
   prepareForSave,
   type BookingDraft,
 } from "@/components/BookingFields";
@@ -79,7 +81,9 @@ export function ActivityCard({
   onDelete,
   onMove,
   onToggleConfirmed,
+  onToggleIdea,
   showStatus = true,
+  inList,
 }: {
   activity: Activity | BookingDraft;
   people?: TripPerson[];
@@ -100,8 +104,12 @@ export function ActivityCard({
   onMove?: () => void;
   /** Flip Confirmed/Planning straight from the card (editors only). */
   onToggleConfirmed?: (confirmed: boolean) => void;
+  /** Mark a planning entry as just an idea (editors only). */
+  onToggleIdea?: (idea: boolean) => void;
   /** Show the Confirmed/Planning marker (off for vote options). */
   showStatus?: boolean;
+  /** Render as a row inside a day's grouped list instead of a standalone card. */
+  inList?: boolean;
 }) {
   const [ownExpanded, setOwnExpanded] = useState(defaultExpanded);
   const expanded = expandedProp ?? ownExpanded;
@@ -196,72 +204,9 @@ export function ActivityCard({
     );
   }
 
-  return (
-    <div
-      className={`group relative rounded-xl border bg-card shadow-sm transition-shadow hover:shadow-md ${
-        showStatus && !confirmed ? "border-dashed border-muted-foreground/40" : ""
-      }`}
-    >
-      <div className="flex items-start gap-2 p-2.5 sm:gap-3 sm:p-3">
-        <button
-          type="button"
-          onClick={() => details && setExpanded(!expanded)}
-          aria-expanded={details ? expanded : undefined}
-          aria-label={details ? (expanded ? "Hide details" : "Show details") : undefined}
-          disabled={!details}
-          className="flex min-w-0 flex-1 items-start gap-2.5 text-left sm:gap-3"
-        >
-          <span className={`mt-0.5 flex h-5 w-4 shrink-0 items-center justify-center text-muted-foreground ${details ? "" : "invisible"}`}>
-            {expanded ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
-          </span>
-          <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${meta.bg} ${meta.fg}`}>
-            <Icon className="h-[18px] w-[18px]" />
-          </span>
-          <span className="min-w-0 flex-1">
-            <span className="flex flex-wrap items-baseline gap-x-2">
-              <span className="font-serif text-base font-medium leading-snug text-foreground sm:text-lg">{a.title}</span>
-              {time && (
-                <span className="inline-flex items-center gap-1 text-xs tabular-nums text-muted-foreground">
-                  <Clock className="h-3 w-3" /> {time}
-                </span>
-              )}
-            </span>
-            {line && <span className="mt-0.5 block truncate text-sm text-muted-foreground">{line}</span>}
-          </span>
-        </button>
-
-        {showStatus && (
-          <div className="flex shrink-0 items-center self-center">
-            <ConfirmedToggle
-              size="sm"
-              checked={confirmed}
-              onChange={!readOnly && onToggleConfirmed ? onToggleConfirmed : undefined}
-            />
-          </div>
-        )}
-
-        {!readOnly && onSave && (
-          <div className="flex shrink-0 gap-0.5 transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100">
-            <Button size="icon" variant="ghost" className="h-8 w-8" onClick={beginEdit} aria-label={`Edit ${a.title}`}>
-              <Pencil className="h-4 w-4" />
-            </Button>
-            {onDelete && (
-              <Button
-                size="icon"
-                variant="ghost"
-                onClick={onDelete}
-                aria-label={`Delete ${a.title}`}
-                className="h-8 w-8 text-muted-foreground hover:text-destructive"
-              >
-                <Trash2 className="h-4 w-4" />
-              </Button>
-            )}
-          </div>
-        )}
-      </div>
-
-      {details && expanded && (
-        <div className="space-y-1 border-t px-3 pb-3 pt-2.5 text-sm text-foreground/80 sm:pl-[4.25rem]">
+  function renderDetails() {
+    return (
+      <div className="space-y-1 text-sm text-foreground/80">
           {type === "airfare" && (a.duration || a.terminal || a.seats) && (
             <p className="text-muted-foreground">
               {[a.duration && `Flight time ${a.duration}`, a.terminal && `Terminal ${a.terminal}`, a.seats && `Seats ${a.seats}`]
@@ -345,6 +290,145 @@ export function ActivityCard({
 
           {a.notes && !compact && <p className="whitespace-pre-wrap text-muted-foreground">{a.notes}</p>}
         </div>
+    );
+  }
+
+  const startTime = formatTime(a.startTime);
+  const endTime = formatTime(a.endTime);
+  const isIdea = !confirmed && !!a.idea;
+
+  if (inList) {
+    return (
+      <div className="group relative">
+        <div className="flex items-center gap-2.5 py-3 pl-2 pr-3 sm:gap-3 sm:pl-3 sm:pr-4">
+          <button
+            type="button"
+            onClick={() => details && setExpanded(!expanded)}
+            aria-expanded={details ? expanded : undefined}
+            aria-label={details ? (expanded ? "Hide details" : "Show details") : undefined}
+            disabled={!details}
+            className="flex min-w-0 flex-1 items-center gap-2.5 rounded-md text-left sm:gap-3"
+          >
+            <span className={`flex h-6 w-6 shrink-0 items-center justify-center text-muted-foreground ${details ? "" : "invisible"}`}>
+              {expanded ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
+            </span>
+            <span className="hidden w-[4.5rem] shrink-0 text-[13px] leading-tight tabular-nums text-accent sm:block">
+              {startTime || <span className="text-muted-foreground">Anytime</span>}
+              {endTime && <span className="block text-[11px] text-muted-foreground">to {endTime}</span>}
+            </span>
+            <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] ${meta.bg} ${meta.fg}`}>
+              <Icon className="h-[17px] w-[17px]" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-[15px] font-medium leading-snug text-foreground">{a.title}</span>
+              <span className="mt-0.5 block truncate text-[13px] text-muted-foreground">
+                <span className="tabular-nums sm:hidden">{time || "Anytime"}</span>
+                {line && <span className="hidden sm:inline">{line}</span>}
+              </span>
+            </span>
+          </button>
+
+          {showStatus && (
+            <div className="flex shrink-0 items-center gap-2">
+              {!confirmed ? (
+                <IdeaToggle on={isIdea} onChange={!readOnly && onToggleIdea ? onToggleIdea : undefined} />
+              ) : (
+                <span className="hidden h-[34px] w-[34px] sm:block" aria-hidden />
+              )}
+              <ConfirmedBox checked={confirmed} onChange={!readOnly && onToggleConfirmed ? onToggleConfirmed : undefined} />
+            </div>
+          )}
+
+          {!readOnly && onSave && (
+            <div className="flex shrink-0 gap-0.5 transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100">
+              <Button size="icon" variant="ghost" className="h-8 w-8" onClick={beginEdit} aria-label={`Edit ${a.title}`}>
+                <Pencil className="h-4 w-4" />
+              </Button>
+              {onDelete && (
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  onClick={onDelete}
+                  aria-label={`Delete ${a.title}`}
+                  className="hidden h-8 w-8 text-muted-foreground hover:text-destructive sm:inline-flex"
+                >
+                  <Trash2 className="h-4 w-4" />
+                </Button>
+              )}
+            </div>
+          )}
+        </div>
+        {details && expanded && <div className="pb-3 pl-[5.5rem] pr-4 sm:pl-[11.25rem]">{renderDetails()}</div>}
+      </div>
+    );
+  }
+
+  return (
+    <div
+      className={`group relative rounded-xl border bg-card transition-colors ${
+        showStatus && !confirmed ? "border-dashed border-planning-border" : ""
+      }`}
+    >
+      <div className="flex items-start gap-2 p-2.5 sm:gap-3 sm:p-3">
+        <button
+          type="button"
+          onClick={() => details && setExpanded(!expanded)}
+          aria-expanded={details ? expanded : undefined}
+          aria-label={details ? (expanded ? "Hide details" : "Show details") : undefined}
+          disabled={!details}
+          className="flex min-w-0 flex-1 items-start gap-2.5 text-left sm:gap-3"
+        >
+          <span className={`mt-0.5 flex h-5 w-4 shrink-0 items-center justify-center text-muted-foreground ${details ? "" : "invisible"}`}>
+            {expanded ? <ChevronDown className="h-4 w-4" /> : <ChevronRight className="h-4 w-4" />}
+          </span>
+          <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] ${meta.bg} ${meta.fg}`}>
+            <Icon className="h-[17px] w-[17px]" />
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="flex flex-wrap items-baseline gap-x-2">
+              <span className="text-[15px] font-medium leading-snug text-foreground">{a.title}</span>
+              {time && (
+                <span className="inline-flex items-center gap-1 text-xs tabular-nums text-muted-foreground">
+                  <Clock className="h-3 w-3" /> {time}
+                </span>
+              )}
+            </span>
+            {line && <span className="mt-0.5 block truncate text-sm text-muted-foreground">{line}</span>}
+          </span>
+        </button>
+
+        {showStatus && (
+          <div className="flex shrink-0 items-center self-center">
+            <ConfirmedToggle
+              size="sm"
+              checked={confirmed}
+              onChange={!readOnly && onToggleConfirmed ? onToggleConfirmed : undefined}
+            />
+          </div>
+        )}
+
+        {!readOnly && onSave && (
+          <div className="flex shrink-0 gap-0.5 transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100">
+            <Button size="icon" variant="ghost" className="h-8 w-8" onClick={beginEdit} aria-label={`Edit ${a.title}`}>
+              <Pencil className="h-4 w-4" />
+            </Button>
+            {onDelete && (
+              <Button
+                size="icon"
+                variant="ghost"
+                onClick={onDelete}
+                aria-label={`Delete ${a.title}`}
+                className="h-8 w-8 text-muted-foreground hover:text-destructive"
+              >
+                <Trash2 className="h-4 w-4" />
+              </Button>
+            )}
+          </div>
+        )}
+      </div>
+
+      {details && expanded && (
+        <div className="border-t px-3 pb-3 pt-2.5 sm:pl-[4.25rem]">{renderDetails()}</div>
       )}
     </div>
   );

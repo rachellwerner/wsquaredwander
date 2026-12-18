@@ -1,6 +1,6 @@
 import { lazy, Suspense, useMemo, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { CalendarRange, GitBranch, ListChecks, Map as MapIcon, Pencil, Trash2, Vote } from "lucide-react";
+import { Pencil, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -17,6 +17,7 @@ import {
 import { AppShell } from "@/components/AppShell";
 import { TripHeader } from "@/components/TripHeader";
 import { TripDayList } from "@/components/TripDayList";
+import { PlanSidebar } from "@/components/PlanSidebar";
 import { ShareButton } from "@/components/ShareButton";
 import { PollsPanel } from "@/components/PollsPanel";
 import { TripCalendar } from "@/components/TripCalendar";
@@ -103,16 +104,16 @@ function TripView() {
   const setTab = (t: Tab) =>
     navigate({ to: "/trip/$tripId", params: { tripId }, search: t === "plan" ? {} : { tab: t }, replace: true });
 
-  const tabs: { id: Tab; label: string; icon: typeof MapIcon; badge?: number }[] = [
-    { id: "plan", label: "Itinerary", icon: ListChecks },
-    { id: "calendar", label: "Calendar", icon: CalendarRange },
-    ...(family.all.length > 1 ? [{ id: "total" as Tab, label: "Total trip", icon: GitBranch }] : []),
-    { id: "map", label: "Map", icon: MapIcon },
-    { id: "vote", label: "Vote", icon: Vote, badge: openVotes },
+  const tabs: { id: Tab; label: string; badge?: number }[] = [
+    { id: "plan", label: "Itinerary" },
+    { id: "calendar", label: "Calendar" },
+    ...(family.all.length > 1 ? [{ id: "total" as Tab, label: "Total trip" }] : []),
+    { id: "map", label: "Map" },
+    { id: "vote", label: "Vote", badge: openVotes },
   ];
 
   return (
-    <AppShell>
+    <AppShell wide>
       <TripHeader
         trip={trip}
         showBack
@@ -159,7 +160,7 @@ function TripView() {
       />
 
       {(family.all.length > 1 || (!trip.parentTripId && meId)) && (
-        <div className="mx-auto max-w-4xl px-4 pt-4 sm:px-6">
+        <div className="mx-auto max-w-6xl px-4 pt-4 sm:px-6">
           <LinkedTripsStrip
             family={family.all}
             main={family.main}
@@ -189,26 +190,29 @@ function TripView() {
       <NewTripDialog open={linkOpen} onOpenChange={setLinkOpen} onCreate={createLinked} parent={family.main} />
 
       <div className="sticky top-[57px] z-20 border-b bg-background/90 backdrop-blur sm:top-[61px]">
-        <div className="mx-auto flex max-w-4xl gap-1 overflow-x-auto px-4 sm:px-6">
+        <div className="mx-auto flex max-w-6xl gap-6 overflow-x-auto px-4 [scrollbar-width:none] sm:gap-8 sm:px-6 [&::-webkit-scrollbar]:hidden">
           {tabs.map((t) => (
             <button
               key={t.id}
               type="button"
+              aria-current={tab === t.id ? "page" : undefined}
               onClick={() => setTab(t.id)}
-              className={`relative inline-flex shrink-0 items-center gap-1.5 border-b-2 px-3 py-3 text-sm font-medium transition-colors ${
-                tab === t.id ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"
+              className={`relative -mb-px inline-flex shrink-0 items-center gap-1.5 border-b-2 py-3 text-[15px] transition-colors ${
+                tab === t.id ? "border-primary font-medium text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"
               }`}
             >
-              <t.icon className="h-4 w-4" /> {t.label}
+              {t.label}
               {!!t.badge && (
-                <span className="rounded-full bg-accent px-1.5 text-[11px] font-semibold text-accent-foreground">{t.badge}</span>
+                <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-md bg-accent px-1 text-xs font-medium text-accent-foreground">
+                  {t.badge}
+                </span>
               )}
             </button>
           ))}
         </div>
       </div>
 
-      <main className={`mx-auto px-4 py-8 sm:px-6 sm:py-10 ${tab === "calendar" ? "max-w-7xl" : tab === "total" ? "max-w-6xl" : "max-w-4xl"}`}>
+      <main className={`mx-auto px-4 py-6 sm:px-6 sm:py-8 ${tab === "calendar" ? "max-w-7xl" : tab === "vote" ? "max-w-4xl" : "max-w-6xl"}`}>
         {tab === "plan" && (
           <TripDayList
             trip={trip}
@@ -218,6 +222,7 @@ function TripView() {
             onDelete={removeActivity}
             onMove={setMoving}
             focusId={focus}
+            aside={<PlanSidebar trip={trip} polls={polls} onOpenVotes={() => setTab("vote")} />}
           />
         )}
         {tab === "calendar" && (

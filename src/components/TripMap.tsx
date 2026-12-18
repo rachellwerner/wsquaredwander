@@ -124,7 +124,7 @@ export default function TripMap({
               <Marker key={a.id} position={[pos.lat, pos.lng]} icon={pinIcon(n, normalizeType(a.type))}>
                 <Popup>
                   <div className="text-sm">
-                    <div className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                    <div className="text-[11px] text-muted-foreground">
                       {ACTIVITY_META[normalizeType(a.type)].label}
                       {a.startTime ? ` · ${a.startTime}` : ""}
                     </div>

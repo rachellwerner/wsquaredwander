@@ -261,7 +261,7 @@ function PendingCard({
   return (
     <div className="rounded-2xl border bg-card p-5">
       <div className="flex flex-wrap items-center gap-2">
-        <span className={`rounded-full px-2.5 py-0.5 text-xs font-medium ${meta.bg} ${meta.fg}`}>
+        <span className={`rounded-md px-2.5 py-0.5 text-xs font-medium ${meta.bg} ${meta.fg}`}>
           {meta.label}
         </span>
         {row.booking_date && <span className="text-xs text-muted-foreground">{row.booking_date}</span>}

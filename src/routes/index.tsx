@@ -72,7 +72,7 @@ function Index() {
       <main className="mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-12">
         <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
           <div className="max-w-2xl">
-            <p className="text-sm font-medium uppercase tracking-[0.18em] text-accent">Trip planner</p>
+            <p className="text-sm text-accent">Trip planner</p>
             <h1 className="mt-2 font-serif text-3xl font-medium leading-tight sm:text-5xl">
               Plan it. Live it. Remember it.
             </h1>
@@ -194,10 +194,10 @@ function TripCard({ trip, today, highlight, trips }: { trip: Trip; today: string
           )}
         </div>
         {countdown && (
-          <span className="shrink-0 rounded-full bg-accent/15 px-2.5 py-1 text-xs font-semibold text-accent">{countdown}</span>
+          <span className="shrink-0 rounded-md bg-accent/15 px-2.5 py-1 text-xs font-semibold text-accent">{countdown}</span>
         )}
         {s === "now" && (
-          <span className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-primary px-2.5 py-1 text-xs font-semibold text-primary-foreground">
+          <span className="inline-flex shrink-0 items-center gap-0.5 rounded-md bg-primary px-2.5 py-1 text-xs font-semibold text-primary-foreground">
             On now <ChevronRight className="h-3 w-3" />
           </span>
         )}

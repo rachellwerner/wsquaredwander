@@ -184,7 +184,7 @@ function UsersPage() {
       <main className="mx-auto max-w-4xl px-4 py-8 sm:px-6 sm:py-12">
         <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
           <div>
-            <p className="text-sm font-medium uppercase tracking-[0.18em] text-accent">People</p>
+            <p className="text-sm text-accent">People</p>
             <h1 className="mt-1 font-serif text-3xl font-medium">Family & friends</h1>
             <p className="mt-2 text-muted-foreground">
               {isAdmin
@@ -215,11 +215,11 @@ function UsersPage() {
               >
                 <div className="min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
-                    <h3 className="font-serif text-lg font-medium">{m.name}</h3>
-                    <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary">
+                    <h3 className="text-base font-medium">{m.name}</h3>
+                    <span className="rounded-md bg-primary/10 px-2 py-0.5 text-[11px] font-medium text-primary">
                       {roleLabel(m.role)}
                     </span>
-                    <span className="rounded-full bg-secondary px-2 py-0.5 text-[11px] font-medium text-foreground/70">
+                    <span className="rounded-md bg-secondary px-2 py-0.5 text-[11px] font-medium text-foreground/70">
                       {{ active: "Active", invited: "Invited", new: "Not invited", none: "No login" }[statusOf(m)]}
                     </span>
                   </div>

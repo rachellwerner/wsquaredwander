@@ -144,7 +144,7 @@ export function ImportTripDialog({
                 {plan.people.map((p) => (
                   <span
                     key={p.name}
-                    className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ${
+                    className={`inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-medium ${
                       p.member ? "bg-primary/10 text-primary" : "bg-secondary text-muted-foreground line-through"
                     }`}
                   >

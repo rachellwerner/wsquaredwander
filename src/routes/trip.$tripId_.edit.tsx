@@ -271,7 +271,7 @@ function TripPeople({ trip, manage, isAdmin }: { trip: Trip; manage: boolean; is
                   </span>
                 </button>
                 {isTripPlanner ? (
-                  <span className="rounded-full bg-primary/10 px-2.5 py-0.5 text-xs font-semibold text-primary">
+                  <span className="rounded-md bg-primary/10 px-2.5 py-0.5 text-xs font-semibold text-primary">
                     Planner
                   </span>
                 ) : m.role === "admin" ? (

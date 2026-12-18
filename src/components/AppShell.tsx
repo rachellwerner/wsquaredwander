@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/lib/use-auth";
 import { useIsAdmin } from "@/lib/use-members";
+import { Wordmark } from "@/components/Wordmark";
 
 function usePendingCount() {
   const { user } = useAuth();
@@ -42,14 +43,11 @@ export function AppShell({ children, wide }: { children: ReactNode; wide?: boole
   const active = (to: string) => (to === "/" ? path === "/" || path.startsWith("/trip") : path.startsWith(to));
 
   return (
-    <div className="min-h-screen bg-paper bg-background pb-[calc(4.5rem+env(safe-area-inset-bottom))] sm:pb-0">
-      <header className="sticky top-0 z-30 border-b bg-background/85 backdrop-blur">
-        <div className={`mx-auto flex items-center justify-between gap-3 px-4 py-3 sm:px-6 ${wide ? "max-w-5xl" : "max-w-4xl"}`}>
-          <Link to="/" className="flex items-center gap-2">
-            <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary text-primary-foreground sm:h-9 sm:w-9">
-              <Compass className="h-5 w-5" />
-            </span>
-            <span className="font-serif text-lg font-semibold tracking-tight sm:text-xl">W²ander</span>
+    <div className="min-h-screen bg-background pb-[calc(4.5rem+env(safe-area-inset-bottom))] sm:pb-0">
+      <header className="sticky top-0 z-30 border-b bg-header-band/90 backdrop-blur">
+        <div className={`mx-auto flex items-center justify-between gap-3 px-4 py-3 sm:px-6 ${wide ? "max-w-6xl" : "max-w-4xl"}`}>
+          <Link to="/" className="rounded-md">
+            <Wordmark className="text-2xl sm:text-[1.65rem]" />
           </Link>
           {user ? (
             <nav className="flex items-center gap-1">
@@ -59,7 +57,7 @@ export function AppShell({ children, wide }: { children: ReactNode; wide?: boole
                     <Button variant={active(it.to) ? "secondary" : "ghost"} size="sm">
                       <it.icon className="mr-1.5 h-4 w-4" /> {it.label}
                       {!!it.badge && (
-                        <span className="ml-1.5 rounded-full bg-accent px-1.5 py-0.5 text-[11px] font-semibold text-accent-foreground">
+                        <span className="ml-1.5 rounded-md bg-accent px-1.5 py-0.5 text-[11px] font-semibold text-accent-foreground">
                           {it.badge}
                         </span>
                       )}
@@ -97,7 +95,7 @@ export function AppShell({ children, wide }: { children: ReactNode; wide?: boole
                 <it.icon className="h-5 w-5" />
                 {it.label}
                 {!!it.badge && (
-                  <span className="absolute right-[calc(50%-1.25rem)] top-1.5 rounded-full bg-accent px-1.5 text-[10px] font-semibold leading-4 text-accent-foreground">
+                  <span className="absolute right-[calc(50%-1.25rem)] top-1.5 rounded-md bg-accent px-1.5 text-[10px] font-semibold leading-4 text-accent-foreground">
                     {it.badge}
                   </span>
                 )}

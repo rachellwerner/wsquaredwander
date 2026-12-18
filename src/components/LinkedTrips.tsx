@@ -79,7 +79,7 @@ export function LinkedTripsStrip({
                   <span className={`block truncate ${here ? "font-semibold" : "font-medium"}`}>
                     {t.title}
                     {!t.parentTripId && (
-                      <span className="ml-1.5 rounded-full bg-secondary px-1.5 py-0.5 align-middle text-[10px] font-semibold text-muted-foreground">
+                      <span className="ml-1.5 rounded-md bg-secondary px-1.5 py-0.5 align-middle text-[10px] font-semibold text-muted-foreground">
                         Main
                       </span>
                     )}
@@ -199,7 +199,7 @@ export function TotalTripView({ family, main }: { family: Trip[]; main: Trip | n
                 type="button"
                 aria-pressed={on}
                 onClick={() => toggle(t.id)}
-                className={`inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-medium transition-opacity ${
+                className={`inline-flex h-8 items-center gap-1.5 rounded-md border px-3 text-xs font-medium transition-opacity ${
                   on ? "bg-card" : "bg-card opacity-45"
                 }`}
               >
@@ -247,7 +247,7 @@ export function TotalTripView({ family, main }: { family: Trip[]; main: Trip | n
               {days.map((d, i) => (
                 <div key={i} className="border-b px-1 py-1.5 text-center text-muted-foreground">
                   {d.toLocaleDateString(undefined, { weekday: "short" })}
-                  <span className="block font-serif text-sm text-foreground">{d.getDate()}</span>
+                  <span className="block text-sm font-medium text-foreground">{d.getDate()}</span>
                 </div>
               ))}
               {chosen.map((t) => {
@@ -304,14 +304,14 @@ export function TotalTripView({ family, main }: { family: Trip[]; main: Trip | n
                   <section key={i}>
                     <div className="mb-3 flex flex-wrap items-end justify-between gap-2 border-b pb-2">
                       <div>
-                        <div className="text-xs font-medium uppercase tracking-[0.18em] text-accent">Day {i + 1}</div>
-                        <h3 className="font-serif text-lg font-medium sm:text-xl">{formatDayLabel(date)}</h3>
+                        <div className="text-sm font-medium text-accent">Day {i + 1}</div>
+                        <h3 className="font-serif text-2xl">{formatDayLabel(date)}</h3>
                       </div>
                       <div className="flex flex-wrap gap-1.5">
                         {here.map((e, j) => (
                           <span
                             key={j}
-                            className="rounded-full px-2.5 py-0.5 text-[11px] font-semibold"
+                            className="rounded-md px-2.5 py-0.5 text-[11px] font-semibold"
                             style={{ background: `color-mix(in oklch, ${e.color} 15%, var(--card))`, color: `color-mix(in oklch, ${e.color} 75%, var(--foreground))` }}
                           >
                             {e.kind === "split" ? "⑂ " : "⇥ "}

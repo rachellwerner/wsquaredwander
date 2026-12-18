@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { TripHeader } from "@/components/TripHeader";
 import { TripDayList } from "@/components/TripDayList";
 import { decodeTripPayload, type Trip } from "@/lib/trips";
+import { Wordmark } from "@/components/Wordmark";
 
 export const Route = createFileRoute("/shared/$payload")({
   component: SharedTripView,
@@ -39,9 +40,9 @@ function SharedTripView() {
             <span className="flex h-8 w-8 items-center justify-center rounded-md bg-primary text-primary-foreground">
               <Compass className="h-4 w-4" />
             </span>
-            <span className="font-serif text-lg font-semibold">W²ander</span>
+            <Wordmark className="text-2xl" />
           </Link>
-          <span className="text-xs font-medium uppercase tracking-[0.18em] text-accent">Shared itinerary</span>
+          <span className="text-[13px] text-accent">Shared itinerary</span>
         </div>
       </header>
 

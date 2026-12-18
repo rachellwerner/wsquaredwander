@@ -26,6 +26,7 @@ const bookingSchema = z
     url: str,
     confirmation: str,
     confirmed: z.boolean().optional(), // true = booked; leave out while still planning
+    idea: z.boolean().optional(), // true = just an idea, decided on the day (only for entries not yet booked)
     cost: str,
     // transport / flights
     mode: str,
